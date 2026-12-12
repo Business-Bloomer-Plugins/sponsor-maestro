@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "spag/wall",
+	"title": "Sponsor Wall",
+	"category": "widgets",
+	"icon": "megaphone",
+	"description": "Show sponsors by tier, current or past, as logos, cards, a list or email HTML.",
+	"keywords": [ "sponsors", "logos", "partners", "sponsorship" ],
+	"textdomain": "sponsorship-agent",
+	"attributes": {
+		"template": { "type": "string", "default": "" },
+		"tier": { "type": "string", "default": "" },
+		"status": { "type": "string", "default": "" },
+		"sort": { "type": "string", "default": "" },
+		"limit": { "type": "number", "default": 0 },
+		"showDesc": { "type": "boolean", "default": true },
+		"group": { "type": "boolean", "default": false }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true, "padding": true }
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:../../assets/wall.css"
+}
