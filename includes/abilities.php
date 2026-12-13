@@ -14,7 +14,7 @@ add_action(
 			'sponsorship-agent',
 			array(
 				'label'       => __( 'Sponsorship Agent', 'sponsorship-agent' ),
-				'description' => __( 'Sponsors, tiers and bookings.', 'sponsorship-agent' ),
+				'description' => __( 'Sponsors, tiers and sponsorship dates.', 'sponsorship-agent' ),
 			)
 		);
 	}
@@ -33,16 +33,18 @@ function spag_ability_sponsor( $id ) {
 	return array(
 		'id'        => $post->ID,
 		'name'      => $post->post_title,
-		'short'     => $post->post_excerpt,
-		'long'      => $post->post_content,
+		'description' => $post->post_content,
 		'url'       => (string) get_post_meta( $post->ID, 'spag_url', true ),
-		'status'    => get_post_meta( $post->ID, 'spag_status', true ) ?: 'auto',
+		'link_to'   => get_post_meta( $post->ID, 'spag_link_to', true ) ?: 'url',
+		'page_id'   => (int) get_post_meta( $post->ID, 'spag_page_id', true ),
+		'status'    => spag_get_status( $post->ID ),
 		'active'    => spag_is_active( $post->ID ),
 		'tier'      => spag_sponsor_tier( $post->ID ),
-		'top_tier'  => spag_sponsor_top_tier( $post->ID ),
+		'start'     => (string) get_post_meta( $post->ID, 'spag_start', true ),
+		'end'       => (string) get_post_meta( $post->ID, 'spag_end', true ),
+		'ref'       => (string) get_post_meta( $post->ID, 'spag_ref', true ),
 		'logo_id'   => (int) get_post_thumbnail_id( $post ),
 		'logo_url'  => (string) get_the_post_thumbnail_url( $post, 'full' ),
-		'bookings'  => spag_get_bookings( $post->ID ),
 		'edit_link' => admin_url( 'post.php?post=' . $post->ID . '&action=edit' ),
 	);
 }
@@ -62,17 +64,20 @@ function spag_register_abilities() {
 			'annotations'  => array_merge( array( 'readonly' => $readonly ), $extra ),
 		);
 	};
-	$booking  = spag_booking_schema();
+	$tier = array(
+		'type'        => 'string',
+		'description' => 'Tier slug.',
+	);
 	$tier_enum = wp_list_pluck( spag_get_tiers(), 'slug' );
 	if ( $tier_enum ) {
-		$booking['properties']['tier']['enum'] = $tier_enum;
+		$tier['enum'] = $tier_enum;
 	}
 
 	wp_register_ability(
 		'sponsorship-agent/list-sponsors',
 		array(
 			'label'               => __( 'List sponsors', 'sponsorship-agent' ),
-			'description'         => __( 'List sponsors with descriptions, URL, logo, tier, active state and bookings. Filter by name, tier or status.', 'sponsorship-agent' ),
+			'description'         => __( 'List sponsors with descriptions, URL, logo, tier, start and end dates and active state. Filter by name, tier or status.', 'sponsorship-agent' ),
 			'category'            => 'sponsorship-agent',
 			'input_schema'        => array(
 				'type'                 => 'object',
@@ -105,7 +110,7 @@ function spag_register_abilities() {
 					if ( ( 'current' === $status && ! $s['active'] ) || ( 'past' === $status && $s['active'] ) ) {
 						continue;
 					}
-					if ( ! empty( $input['tier'] ) && $input['tier'] !== ( $s['active'] ? $s['tier'] : $s['top_tier'] ) ) {
+					if ( ! empty( $input['tier'] ) && $input['tier'] !== $s['tier'] ) {
 						continue;
 					}
 					$out[] = $s;
@@ -121,7 +126,7 @@ function spag_register_abilities() {
 		'sponsorship-agent/save-sponsors',
 		array(
 			'label'               => __( 'Save sponsors', 'sponsorship-agent' ),
-			'description'         => __( 'Create or update sponsors. Matches by id, else exact name, else creates. Only fields sent change. logo_url downloads the image into the media library. bookings replaces the whole list; to add one booking use add-booking.', 'sponsorship-agent' ),
+			'description'         => __( 'Create or update sponsors. Matches by id, else exact name, else creates. Only fields sent change. logo_url downloads the image into the media library. For a purchase or renewal use change-dates, which handles pauses.', 'sponsorship-agent' ),
 			'category'            => 'sponsorship-agent',
 			'input_schema'        => array(
 				'type'                 => 'object',
@@ -133,24 +138,28 @@ function spag_register_abilities() {
 							'properties' => array(
 								'id'       => array( 'type' => 'integer' ),
 								'name'     => array( 'type' => 'string', 'description' => 'Company name.' ),
-								'short'    => array( 'type' => 'string', 'description' => 'Short description (ad copy).' ),
-								'long'     => array( 'type' => 'string', 'description' => 'Long description, HTML allowed.' ),
-								'url'      => array( 'type' => 'string' ),
+								'description' => array( 'type' => 'string', 'description' => 'Description shown on walls. HTML allowed: strong, em, a, p.' ),
+								'url'      => array( 'type' => 'string', 'description' => 'Website URL.' ),
+								'link_to'  => array(
+									'type'        => 'string',
+									'enum'        => array( 'url', 'page' ),
+									'description' => 'url = link to the website; page = link to the sponsor page page_id.',
+								),
+								'page_id'  => array( 'type' => 'integer', 'description' => 'Sponsor page ID (post type spag_page), used when link_to is page.' ),
 								'status'   => array(
 									'type'        => 'string',
 									'enum'        => array( 'auto', 'active', 'hidden' ),
-									'description' => 'auto = shown while a booking runs; active = always shown; hidden = never.',
+									'description' => 'active = always shown (default); auto = shown between start and end; hidden = never. Sending start or end without status switches to auto.',
 								),
-								'tier'     => array( 'type' => 'string', 'description' => 'Tier slug, for sponsors without bookings.' ),
+								'tier'     => $tier,
+								'start'    => array( 'type' => 'string', 'description' => 'First day, YYYY-MM-DD. Empty = already running.' ),
+								'end'      => array( 'type' => 'string', 'description' => 'Last day, YYYY-MM-DD. Empty = no end date.' ),
+								'ref'      => array( 'type' => 'string', 'description' => 'External reference of the latest order or subscription, e.g. woo:1234.' ),
 								'logo_id'  => array( 'type' => 'integer' ),
 								'logo_url' => array( 'type' => 'string' ),
 								'post_status' => array(
 									'type' => 'string',
 									'enum' => array( 'publish', 'draft' ),
-								),
-								'bookings' => array(
-									'type'  => 'array',
-									'items' => $booking,
 								),
 							),
 						),
@@ -166,52 +175,37 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/add-booking',
+		'sponsorship-agent/change-dates',
 		array(
-			'label'               => __( 'Add booking', 'sponsorship-agent' ),
-			'description'         => __( 'Add a booking (tier, start, end) to a sponsor. With a ref it is idempotent: the same ref updates the booking.', 'sponsorship-agent' ),
+			'label'               => __( 'Renew or end sponsorship', 'sponsorship-agent' ),
+			'description'         => __( 'renew: a purchase, renewal or extension moves the end date forward; if the sponsorship had lapsed it restarts from start (or today). end: cancel or refund, last day defaults to yesterday. Find the sponsor by sponsor_id or ref.', 'sponsorship-agent' ),
 			'category'            => 'sponsorship-agent',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
 					'sponsor_id' => array( 'type' => 'integer' ),
-					'booking'    => $booking,
-				),
-				'required'             => array( 'sponsor_id', 'booking' ),
-				'additionalProperties' => false,
-			),
-			'execute_callback'    => function ( $input ) {
-				return spag_ability_result( spag_add_booking( (int) $input['sponsor_id'], $input['booking'] ) );
-			},
-			'permission_callback' => $can_edit,
-			'meta'                => $meta( false, array( 'idempotent' => true ) ),
-		)
-	);
-
-	wp_register_ability(
-		'sponsorship-agent/change-booking',
-		array(
-			'label'               => __( 'Extend or end booking', 'sponsorship-agent' ),
-			'description'         => __( 'Find a booking by ref and either extend it to a new end date (renewal) or end it (cancel, refund).', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
-			'input_schema'        => array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'ref'    => array( 'type' => 'string' ),
-					'action' => array(
+					'ref'        => array( 'type' => 'string', 'description' => 'External reference. Saved on renew, used to find the sponsor when sponsor_id is missing.' ),
+					'action'     => array(
 						'type' => 'string',
-						'enum' => array( 'extend', 'end' ),
+						'enum' => array( 'renew', 'end' ),
 					),
-					'end'    => array( 'type' => 'string', 'description' => 'YYYY-MM-DD. Required to extend; to end, defaults to yesterday.' ),
+					'end'        => array( 'type' => 'string', 'description' => 'YYYY-MM-DD. Required to renew.' ),
+					'start'      => array( 'type' => 'string', 'description' => 'YYYY-MM-DD, renew only: start of a new run after a pause.' ),
 				),
-				'required'             => array( 'ref', 'action' ),
+				'required'             => array( 'action' ),
 				'additionalProperties' => false,
 			),
 			'execute_callback'    => function ( $input ) {
-				if ( 'extend' === $input['action'] ) {
-					return spag_ability_result( spag_extend_booking( $input['ref'], $input['end'] ?? '' ) );
+				$ref = $input['ref'] ?? '';
+				$id  = (int) ( $input['sponsor_id'] ?? 0 );
+				$id  = $id ? $id : spag_get_sponsor_by_ref( $ref );
+				if ( ! $id ) {
+					return new WP_Error( 'spag_bad_sponsor', 'Sponsor not found.' );
 				}
-				return spag_ability_result( spag_end_booking( $input['ref'], $input['end'] ?? '' ) );
+				$r = 'renew' === $input['action']
+					? spag_renew( $id, $input['end'] ?? '', $input['start'] ?? '', '' !== $ref ? $ref : null )
+					: spag_end_sponsorship( $id, $input['end'] ?? '' );
+				return is_wp_error( $r ) ? $r : array( 'sponsor' => spag_ability_sponsor( $id ) );
 			},
 			'permission_callback' => $can_edit,
 			'meta'                => $meta( false, array( 'destructive' => false ) ),
@@ -275,16 +269,6 @@ function spag_register_abilities() {
 }
 
 /**
- * Turn a WP_Error into an ability error.
- *
- * @param mixed $result Result.
- * @return mixed
- */
-function spag_ability_result( $result ) {
-	return is_wp_error( $result ) ? $result : array( 'booking' => $result );
-}
-
-/**
  * Save sponsors ability.
  *
  * @param array $input Input.
@@ -300,13 +284,12 @@ function spag_ability_save_sponsors( $input ) {
 		$post = array( 'post_type' => 'spag_sponsor' );
 		$map  = array(
 			'name'        => 'post_title',
-			'short'       => 'post_excerpt',
-			'long'        => 'post_content',
+			'description' => 'post_content',
 			'post_status' => 'post_status',
 		);
 		foreach ( $map as $from => $to ) {
 			if ( isset( $s[ $from ] ) ) {
-				$post[ $to ] = 'long' === $from ? wp_kses_post( $s[ $from ] ) : sanitize_textarea_field( $s[ $from ] );
+				$post[ $to ] = 'description' === $from ? wp_kses_post( $s[ $from ] ) : sanitize_textarea_field( $s[ $from ] );
 			}
 		}
 		if ( $id ) {
@@ -327,29 +310,36 @@ function spag_ability_save_sponsors( $input ) {
 		if ( isset( $s['url'] ) ) {
 			update_post_meta( $id, 'spag_url', esc_url_raw( $s['url'] ) );
 		}
+		if ( isset( $s['link_to'] ) ) {
+			update_post_meta( $id, 'spag_link_to', 'page' === $s['link_to'] ? 'page' : 'url' );
+		}
+		if ( isset( $s['page_id'] ) ) {
+			update_post_meta( $id, 'spag_page_id', absint( $s['page_id'] ) );
+		}
 		if ( isset( $s['status'] ) ) {
 			update_post_meta( $id, 'spag_status', sanitize_key( $s['status'] ) );
 		}
 		if ( ! empty( $s['tier'] ) ) {
 			wp_set_object_terms( $id, sanitize_title( $s['tier'] ), 'spag_tier' );
 		}
-		if ( isset( $s['bookings'] ) ) {
-			$r = spag_set_bookings( $id, $s['bookings'] );
+		if ( ( isset( $s['start'] ) || isset( $s['end'] ) ) && ! isset( $s['status'] ) ) {
+			update_post_meta( $id, 'spag_status', 'auto' );
+		}
+		if ( isset( $s['start'] ) || isset( $s['end'] ) ) {
+			$cur = spag_get_dates( $id );
+			$r   = spag_set_dates( $id, $s['start'] ?? $cur['start'], $s['end'] ?? $cur['end'], $s['ref'] ?? null );
 			if ( is_wp_error( $r ) ) {
 				$errors[] = $r->get_error_message();
 			}
+		} elseif ( isset( $s['ref'] ) ) {
+			update_post_meta( $id, 'spag_ref', sanitize_text_field( $s['ref'] ) );
 		}
 		if ( ! empty( $s['logo_id'] ) ) {
 			set_post_thumbnail( $id, (int) $s['logo_id'] );
 		} elseif ( ! empty( $s['logo_url'] ) ) {
-			require_once ABSPATH . 'wp-admin/includes/media.php';
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-			$media = media_sideload_image( esc_url_raw( $s['logo_url'] ), $id, get_the_title( $id ) . ' logo', 'id' );
+			$media = spag_import_logo( $id, $s['logo_url'] );
 			if ( is_wp_error( $media ) ) {
 				$errors[] = 'Logo: ' . $media->get_error_message();
-			} else {
-				set_post_thumbnail( $id, $media );
 			}
 		}
 		$row = array(

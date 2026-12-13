@@ -8,25 +8,26 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manage sponsors over time: tiers, bookings, limited spots and history. Show them with a block, shortcode or copy/paste email HTML.
+Manage sponsors over time: tiers, start and end dates, limited spots and history. Show them with a block, shortcode or copy/paste email HTML.
 
 == Description ==
 
 Sponsorship Agent keeps track of who sponsors you, in which tier, and until when.
 
-* One sponsor per company: name, short and long description, logo, link.
-* Bookings: a tier for a date range. Sponsors become active and expire on their own.
+* One sponsor per company: name, formatted description, logo, and a link to their website or to their own sponsor page (one click creates it, built with blocks, at /sponsors/company-name/).
+* Logo size and shape per tier: full width for top tiers, small squares for supporters.
+* Bookings: a start and end date per sponsor. Sponsors become active and expire on their own; renewals move the end date, a lapse restarts it.
 * Tiers with rank, logo size and spots per month or year ("1 of 1 left").
 * Sponsor Wall block and [spag_wall] shortcode: logo grid, cards, spotlight, text list.
-* Past sponsors grouped by the highest tier they ever booked.
+* Walls for current, past or all sponsors.
 * Email HTML per tier, ready to paste into any newsletter tool.
-* Ready for AI: abilities to list and save sponsors, add, extend or end bookings, check availability and get wall HTML.
+* Ready for AI: abilities to list and save sponsors, renew or end sponsorships, check availability and get wall HTML.
 * Hooks for store plugins: sell tiers with any ecommerce or subscription plugin.
 
 = For developers =
 
-Functions: spag_add_booking(), spag_extend_booking(), spag_end_booking(), spag_tier_availability().
-Actions: spag_booking_added, spag_booking_updated, spag_booking_extended, spag_booking_ended, spag_sponsor_started, spag_sponsor_expired.
+Functions: spag_set_dates(), spag_renew(), spag_end_sponsorship(), spag_tier_availability(), spag_get_sponsor_by_ref().
+Actions: spag_dates_changed, spag_sponsor_renewed, spag_sponsor_ended, spag_sponsor_started, spag_sponsor_expired.
 Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, spag_tier_availability, spag_availability_text, spag_templates.
 
 == Changelog ==

@@ -81,11 +81,10 @@ function spag_get_wall_sponsors( $args = array() ) {
 			continue;
 		}
 		$active = spag_is_active( $post->ID );
-		if ( ( 'current' === $args['status'] && ! $active ) || ( 'past' === $args['status'] && $active ) ) {
+		if ( ( 'current' === $args['status'] && ! $active ) || ( 'past' === $args['status'] && ( $active || spag_is_upcoming( $post->ID ) ) ) ) {
 			continue;
 		}
-		// Current walls group by the running tier; past and all walls by the highest tier ever booked.
-		$tier = 'current' === $args['status'] ? spag_sponsor_tier( $post->ID ) : spag_sponsor_top_tier( $post->ID );
+		$tier = spag_sponsor_tier( $post->ID );
 		if ( $args['tier'] && ! in_array( $tier, $args['tier'], true ) ) {
 			continue;
 		}
@@ -152,36 +151,47 @@ function spag_sponsor_data( $post, $tier = '' ) {
 	$tier     = $tier ? $tier : spag_sponsor_tier( $post->ID );
 	$term     = $tier ? get_term_by( 'slug', $tier, 'spag_tier' ) : null;
 	$tdata    = $term ? spag_tier_data( $term ) : array();
-	$bookings = spag_get_bookings( $post->ID );
-	$current  = spag_current_booking( $post->ID );
+	$dates    = spag_get_dates( $post->ID );
+	$active   = spag_is_active( $post->ID );
 	$url      = (string) get_post_meta( $post->ID, 'spag_url', true );
+	$internal = false;
+	$page_id  = (int) get_post_meta( $post->ID, 'spag_page_id', true );
+	if ( 'page' === get_post_meta( $post->ID, 'spag_link_to', true ) && $page_id && 'publish' === get_post_status( $page_id ) ) {
+		$url      = get_permalink( $page_id );
+		$internal = true;
+	}
 
 	return array(
 		'id'         => $post->ID,
 		'name'       => $post->post_title,
-		'short'      => $post->post_excerpt,
-		'long'       => $post->post_content,
+		'desc'       => $post->post_content,
 		'url'        => apply_filters( 'spag_sponsor_url', $url, $post->ID ),
-		'page'       => spag_setting( 'single_pages' ) ? get_permalink( $post ) : '',
+		'internal'   => $internal,
 		'logo_id'    => (int) get_post_thumbnail_id( $post ),
 		'tier'       => $tier,
 		'tier_name'  => $tdata['name'] ?? '',
 		'rank'       => $tdata['rank'] ?? 0,
 		'logo_width' => $tdata['logo_width'] ?? 160,
-		'active'     => spag_is_active( $post->ID ),
-		'ends'       => $current ? $current['end'] : '',
-		'since'      => $bookings ? $bookings[0]['start'] : get_the_date( 'Y-m-d', $post ),
+		'logo_shape' => $tdata['logo_shape'] ?? 'free',
+		'active'     => $active,
+		'start'      => $dates['start'],
+		'ends'       => $active ? $dates['end'] : '',
+		'since'      => $dates['start'] ? $dates['start'] : get_the_date( 'Y-m-d', $post ),
 	);
 }
 
 /**
- * Link attributes for a sponsor URL.
+ * Link attributes for a sponsor URL. Pages on this site open in the same tab.
  *
- * @param string $url URL.
+ * @param string $url      URL.
+ * @param bool   $internal Links to a page on this site.
  * @return string
  */
-function spag_link_attrs( $url ) {
+function spag_link_attrs( $url, $internal = false ) {
 	$attrs = ' href="' . esc_url( $url ) . '"';
+	if ( $internal ) {
+		return $attrs;
+	}
 	if ( ! spag_setting( 'same_tab' ) ) {
 		$attrs .= ' target="_blank"';
 	}
@@ -239,27 +249,52 @@ function spag_render_wall( $args = array() ) {
 }
 
 /**
- * Logo image or name fallback.
+ * Logo image or name fallback, sized by the tier's width and shape.
  *
- * @param array $s     Sponsor data.
- * @param int   $width Max width.
+ * @param array $s      Sponsor data.
+ * @param int   $width  Width in px, 0 = full width.
+ * @param float $height Max height as a share of the width, for logos "as uploaded".
  * @return string
  */
-function spag_logo_html( $s, $width ) {
-	if ( $s['logo_id'] ) {
-		return wp_get_attachment_image(
-			$s['logo_id'],
-			'medium_large',
-			false,
-			array(
-				'class'   => 'spag-logo',
-				'alt'     => $s['name'],
-				'style'   => 'max-width:' . (int) $width . 'px',
-				'loading' => 'lazy',
-			)
-		);
+function spag_logo_html( $s, $width, $height = .4 ) {
+	if ( ! $s['logo_id'] ) {
+		return '<span class="spag-logo spag-logo--text">' . esc_html( $s['name'] ) . '</span>';
 	}
-	return '<span class="spag-logo spag-logo--text">' . esc_html( $s['name'] ) . '</span>';
+	$ratio = spag_logo_shapes()[ $s['logo_shape'] ][1] ?? '';
+	// Full-width logos as uploaded still get a height cap, so tall logos stay readable.
+	$style = $ratio ? 'width:100%;height:100%;object-fit:contain' : 'max-height:' . ( $width ? (int) round( $width * $height ) : 160 ) . 'px';
+	$img   = wp_get_attachment_image(
+		$s['logo_id'],
+		$width && $width <= 300 ? 'medium_large' : 'full',
+		false,
+		array(
+			'class'   => 'spag-logo',
+			'alt'     => $s['name'],
+			'style'   => $style,
+			'loading' => 'lazy',
+		)
+	);
+	return $ratio ? '<span class="spag-logo-box" style="aspect-ratio:' . esc_attr( $ratio ) . '">' . $img . '</span>' : $img;
+}
+
+/**
+ * CSS width of a logo slot.
+ *
+ * @param int $width Width in px, 0 = full width.
+ * @return string
+ */
+function spag_css_width( $width ) {
+	return $width ? (int) $width . 'px' : '100%';
+}
+
+/**
+ * Description HTML (bold, italic, links).
+ *
+ * @param string $desc Raw post content.
+ * @return string
+ */
+function spag_desc_html( $desc ) {
+	return wp_kses_post( has_blocks( $desc ) ? do_blocks( $desc ) : wpautop( $desc ) );
 }
 
 /**
@@ -270,10 +305,10 @@ function spag_logo_html( $s, $width ) {
  * @return string
  */
 function spag_render_item( $s, $args ) {
-	$link  = $s['url'] ? spag_link_attrs( $s['url'] ) : '';
+	$link  = $s['url'] ? spag_link_attrs( $s['url'], $s['internal'] ) : '';
 	$open  = $link ? '<a' . $link . '>' : '';
 	$close = $link ? '</a>' : '';
-	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] );
+	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] ) . ' spag-shape--' . sanitize_html_class( $s['logo_shape'] );
 
 	switch ( $args['template'] ) {
 		case 'list':
@@ -281,26 +316,17 @@ function spag_render_item( $s, $args ) {
 
 		case 'cards':
 		case 'spotlight':
-			$width = 'spotlight' === $args['template'] ? max( 280, $s['logo_width'] ) : $s['logo_width'];
-			$html  = '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . (int) $width . 'px">';
-			$html .= '<div class="spag-item__logo">' . $open . spag_logo_html( $s, $width ) . $close . '</div>';
-			if ( $args['show_desc'] ) {
-				$html .= '<div class="spag-item__body">';
-				if ( $s['short'] ) {
-					$html .= '<p class="spag-item__short">' . esc_html( $s['short'] ) . '</p>';
-				}
-				if ( 'spotlight' === $args['template'] && $s['long'] ) {
-					$html .= '<div class="spag-item__long">' . wp_kses_post( wpautop( $s['long'] ) ) . '</div>';
-				}
-				if ( $s['page'] ) {
-					$html .= '<a class="spag-item__more" href="' . esc_url( $s['page'] ) . '">' . esc_html__( 'More about', 'sponsorship-agent' ) . ' ' . esc_html( $s['name'] ) . '</a>';
-				}
-				$html .= '</div>';
+			$spot  = 'spotlight' === $args['template'];
+			$width = $spot && $s['logo_width'] ? max( 280, $s['logo_width'] ) : $s['logo_width'];
+			$html  = '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . spag_css_width( $width ) . '">';
+			$html .= '<div class="spag-item__logo">' . $open . spag_logo_html( $s, $width, $spot ? .5 : .4 ) . $close . '</div>';
+			if ( $args['show_desc'] && trim( $s['desc'] ) ) {
+				$html .= '<div class="spag-item__body">' . spag_desc_html( $s['desc'] ) . '</div>';
 			}
 			return $html . '</div>';
 
 		default:
-			return '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . (int) $s['logo_width'] . 'px">' . $open . spag_logo_html( $s, $s['logo_width'] ) . $close . '</div>';
+			return '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . spag_css_width( $s['logo_width'] ) . '">' . $open . spag_logo_html( $s, $s['logo_width'] ) . $close . '</div>';
 	}
 }
 
@@ -315,7 +341,7 @@ function spag_render_email( $sponsors, $args ) {
 	$font = 'font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#333333;';
 	$html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin:0 auto;border-collapse:collapse;">';
 	foreach ( $sponsors as $s ) {
-		$width = min( 560, (int) $s['logo_width'] );
+		$width = $s['logo_width'] ? min( 560, (int) $s['logo_width'] ) : 560;
 		$url   = $s['url'] ? $s['url'] : '#';
 		$html .= '<tr><td align="center" style="padding:16px 20px;border-bottom:1px solid #eeeeee;">';
 		if ( $s['logo_id'] ) {
@@ -324,8 +350,21 @@ function spag_render_email( $sponsors, $args ) {
 		} else {
 			$html .= '<a href="' . esc_url( $url ) . '" target="_blank" style="' . $font . 'font-size:20px;font-weight:bold;color:#111111;text-decoration:none;">' . esc_html( $s['name'] ) . '</a>';
 		}
-		if ( $args['show_desc'] && $s['short'] ) {
-			$html .= '<p style="' . $font . 'margin:10px 0 0;">' . esc_html( $s['short'] ) . '</p>';
+		if ( $args['show_desc'] && trim( $s['desc'] ) ) {
+			$desc  = wp_kses(
+				wpautop( $s['desc'] ),
+				array(
+					'p'      => array(),
+					'br'     => array(),
+					'a'      => array( 'href' => true ),
+					'strong' => array(),
+					'b'      => array(),
+					'em'     => array(),
+					'i'      => array(),
+				)
+			);
+			$desc  = str_replace( array( '<p>', '<a ' ), array( '<p style="' . $font . 'margin:10px 0 0;">', '<a style="color:#1a5fb4;" target="_blank" ' ), $desc );
+			$html .= $desc;
 		}
 		$html .= '</td></tr>';
 	}

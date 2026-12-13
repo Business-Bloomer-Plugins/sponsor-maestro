@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Sponsorship Agent – Sponsor Wall, Tiers & Bookings, Ready for AI
  * Plugin URI:        https://wordpress.org/plugins/sponsorship-agent/
- * Description:       Manage sponsors over time: tiers, bookings with start and end dates, limited spots and sponsor history. Show them with a sponsor wall block, shortcode or copy/paste email HTML. Ships with abilities and hooks so AI agents and store plugins can add sponsors and bookings.
+ * Description:       Manage sponsors over time: tiers, start and end dates, limited spots and sponsor history. Show them with a sponsor wall block, shortcode or copy/paste email HTML. Ships with abilities and hooks so AI agents and store plugins can add and renew sponsors.
  * Version:           1.0.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
@@ -24,7 +24,7 @@ define( 'SPAG_URL', plugin_dir_url( __FILE__ ) );
 
 require_once SPAG_DIR . 'includes/settings.php';
 require_once SPAG_DIR . 'includes/post-type.php';
-require_once SPAG_DIR . 'includes/bookings.php';
+require_once SPAG_DIR . 'includes/dates.php';
 require_once SPAG_DIR . 'includes/wall.php';
 require_once SPAG_DIR . 'includes/abilities.php';
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin: sponsor fields, bookings, tier fields, settings and email HTML.
+ * Admin: sponsor fields, dates, tier fields, settings and email HTML.
  *
  * @package SponsorshipAgent
  */
@@ -9,7 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 /* ---------- Sponsor edit screen ---------- */
 
-// A sponsor is a record, not a page: the classic screen keeps all fields on one view.
+// A sponsor is a record, not a page: the classic screen keeps every box in view.
+// For a full page with blocks, link the sponsor to a normal page (see "Link to").
 add_filter(
 	'use_block_editor_for_post_type',
 	function ( $use, $type ) {
@@ -22,6 +23,13 @@ add_filter(
 add_action(
 	'add_meta_boxes_spag_sponsor',
 	function () {
+		// Sidebar order: Publish, Logo, Tier, Order. "default" sits right after core boxes such as Publish.
+		foreach ( array( 'postimagediv', 'spag_tierdiv', 'pageparentdiv' ) as $box ) {
+			remove_meta_box( $box, 'spag_sponsor', 'side' );
+		}
+		add_meta_box( 'postimagediv', __( 'Logo', 'sponsorship-agent' ), 'post_thumbnail_meta_box', 'spag_sponsor', 'side', 'default' );
+		add_meta_box( 'spag_tierdiv', __( 'Tier', 'sponsorship-agent' ), 'spag_tier_meta_box', 'spag_sponsor', 'side', 'default' );
+		add_meta_box( 'pageparentdiv', __( 'Order', 'sponsorship-agent' ), 'page_attributes_meta_box', 'spag_sponsor', 'side', 'default' );
 		add_meta_box( 'spag_details', __( 'Sponsorship', 'sponsorship-agent' ), 'spag_details_box', 'spag_sponsor', 'normal', 'high' );
 	}
 );
@@ -36,19 +44,6 @@ add_filter(
 	2
 );
 
-// Rename the excerpt box so its role is clear.
-add_filter(
-	'gettext',
-	function ( $text, $original, $domain ) {
-		if ( 'default' === $domain && 'Excerpt' === $original && 'spag_sponsor' === get_post_type() ) {
-			return __( 'Short description', 'sponsorship-agent' );
-		}
-		return $text;
-	},
-	10,
-	3
-);
-
 add_filter(
 	'enter_title_here',
 	function ( $text, $post ) {
@@ -58,91 +53,305 @@ add_filter(
 	2
 );
 
+// Label the editor.
+add_action(
+	'edit_form_after_title',
+	function ( $post ) {
+		if ( 'spag_sponsor' === $post->post_type ) {
+			echo '<h2 style="padding:16px 0 4px;font-size:14px">' . esc_html__( 'Description', 'sponsorship-agent' ) . '</h2>';
+		}
+	}
+);
+
 /**
- * Sponsorship meta box: URL, status, bookings.
+ * Tier box: one tier per sponsor, as radio buttons.
+ *
+ * @param WP_Post $post Sponsor.
+ */
+function spag_tier_meta_box( $post ) {
+	$current = wp_get_object_terms( $post->ID, 'spag_tier', array( 'fields' => 'ids' ) );
+	$current = $current && ! is_wp_error( $current ) ? (int) $current[0] : 0;
+	echo '<input type="hidden" name="tax_input[spag_tier][]" value="0">';
+	foreach ( spag_get_tiers() as $t ) {
+		printf(
+			'<label style="display:block;margin:4px 0"><input type="radio" name="tax_input[spag_tier][]" value="%1$d" %2$s> %3$s</label>',
+			(int) $t['id'],
+			checked( $current, $t['id'], false ),
+			esc_html( $t['name'] )
+		);
+	}
+	printf( '<p><a href="%s">%s</a></p>', esc_url( admin_url( 'edit-tags.php?taxonomy=spag_tier&post_type=spag_sponsor' ) ), esc_html__( 'Manage tiers', 'sponsorship-agent' ) );
+}
+
+/**
+ * Logo advice per tier, keyed by term ID, plus the default.
+ *
+ * @return array
+ */
+function spag_logo_hints() {
+	$hints = array( 0 => spag_logo_hint() );
+	foreach ( spag_get_tiers() as $t ) {
+		$hints[ $t['id'] ] = spag_logo_hint( $t );
+	}
+	return $hints;
+}
+
+// Logo box: size advice for the chosen tier, and import from a URL.
+add_filter(
+	'admin_post_thumbnail_html',
+	function ( $html, $post_id ) {
+		if ( 'spag_sponsor' !== get_post_type( $post_id ) ) {
+			return $html;
+		}
+		$tier  = wp_get_object_terms( $post_id, 'spag_tier', array( 'fields' => 'ids' ) );
+		$tier  = $tier && ! is_wp_error( $tier ) ? (int) $tier[0] : 0;
+		$hints = spag_logo_hints();
+		ob_start();
+		?>
+		<p class="description spag-logo-hint" data-hints="<?php echo esc_attr( wp_json_encode( $hints ) ); ?>"><?php echo esc_html( $hints[ $tier ] ?? $hints[0] ); ?></p>
+		<p style="display:flex;gap:6px">
+			<input type="url" class="spag-logo-url" placeholder="<?php esc_attr_e( 'or paste an image URL', 'sponsorship-agent' ); ?>" style="flex:1;min-width:0">
+			<button type="button" class="button spag-logo-import" data-post="<?php echo (int) $post_id; ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'spag_import_logo' ) ); ?>"><?php esc_html_e( 'Import', 'sponsorship-agent' ); ?></button>
+		</p>
+		<?php
+		return $html . ob_get_clean();
+	},
+	10,
+	2
+);
+
+add_action(
+	'wp_ajax_spag_import_logo',
+	function () {
+		check_ajax_referer( 'spag_import_logo' );
+		$post_id = absint( $_POST['post'] ?? 0 );
+		if ( 'spag_sponsor' !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'upload_files' ) ) {
+			wp_send_json_error( __( 'Not allowed.', 'sponsorship-agent' ) );
+		}
+		if ( ! empty( $_FILES['file'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- checked as a PNG in spag_upload_logo().
+			$id = spag_upload_logo( $post_id, $_FILES['file'] );
+		} else {
+			$id = spag_import_logo( $post_id, esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) ) );
+		}
+		if ( is_wp_error( $id ) ) {
+			$data = $id->get_error_data();
+			if ( 'spag_svg' === $id->get_error_code() && ! empty( $data['svg'] ) ) {
+				wp_send_json_success( array( 'svg' => $data['svg'] ) );
+			}
+			wp_send_json_error( $id->get_error_message() );
+		}
+		wp_send_json_success( array( 'html' => _wp_post_thumbnail_html( $id, $post_id ) ) );
+	}
+);
+
+/**
+ * Sponsorship meta box: link, visibility and dates.
  *
  * @param WP_Post $post Sponsor.
  */
 function spag_details_box( $post ) {
 	wp_nonce_field( 'spag_save', 'spag_nonce' );
-	$url      = get_post_meta( $post->ID, 'spag_url', true );
-	$status   = get_post_meta( $post->ID, 'spag_status', true ) ?: 'auto';
-	$bookings = spag_get_bookings( $post->ID );
-	$tiers    = spag_get_tiers();
-	$current  = spag_current_booking( $post->ID );
+	$url     = get_post_meta( $post->ID, 'spag_url', true );
+	$link_to = get_post_meta( $post->ID, 'spag_link_to', true ) ?: 'url';
+	$page_id = (int) get_post_meta( $post->ID, 'spag_page_id', true );
+	$status  = spag_get_status( $post->ID );
+	$dates   = spag_get_dates( $post->ID );
+	$ref     = get_post_meta( $post->ID, 'spag_ref', true );
 	?>
+	<p><strong><?php esc_html_e( 'Link to', 'sponsorship-agent' ); ?></strong></p>
 	<p>
-		<label for="spag_url"><strong><?php esc_html_e( 'Link URL', 'sponsorship-agent' ); ?></strong></label><br>
-		<input type="url" id="spag_url" name="spag_url" value="<?php echo esc_attr( $url ); ?>" class="widefat" placeholder="https://">
+		<label><input type="radio" name="spag_link_to" value="url" <?php checked( $link_to, 'url' ); ?>> <?php esc_html_e( 'Website', 'sponsorship-agent' ); ?></label>
+		&nbsp;&nbsp;
+		<label><input type="radio" name="spag_link_to" value="page" <?php checked( $link_to, 'page' ); ?>> <?php esc_html_e( 'Sponsor page', 'sponsorship-agent' ); ?></label>
 	</p>
-	<p>
-		<strong><?php esc_html_e( 'Show on walls', 'sponsorship-agent' ); ?></strong><br>
-		<label><input type="radio" name="spag_status" value="auto" <?php checked( $status, 'auto' ); ?>> <?php esc_html_e( 'While a booking is running (active/expired from dates)', 'sponsorship-agent' ); ?></label><br>
-		<label><input type="radio" name="spag_status" value="active" <?php checked( $status, 'active' ); ?>> <?php esc_html_e( 'Always (friends, partners)', 'sponsorship-agent' ); ?></label><br>
-		<label><input type="radio" name="spag_status" value="hidden" <?php checked( $status, 'hidden' ); ?>> <?php esc_html_e( 'Never', 'sponsorship-agent' ); ?></label>
-	</p>
-	<p>
-		<strong><?php esc_html_e( 'Now', 'sponsorship-agent' ); ?>:</strong>
-		<?php echo esc_html( spag_status_label( $post->ID ) ); ?>
-	</p>
-
-	<h4><?php esc_html_e( 'Bookings', 'sponsorship-agent' ); ?></h4>
-	<p class="description"><?php esc_html_e( 'Each booking is a tier for a date range. Store integrations add these automatically; the reference (e.g. woo:1234) keeps them from being added twice. Leave End empty for no end date.', 'sponsorship-agent' ); ?></p>
-	<style>.spag-bookings{table-layout:fixed}.spag-bookings th:last-child{width:28px}.spag-bookings input,.spag-bookings select{width:100%;max-width:100%}</style>
-	<table class="widefat striped spag-bookings">
-		<thead><tr>
-			<th><?php esc_html_e( 'Tier', 'sponsorship-agent' ); ?></th>
-			<th><?php esc_html_e( 'Start', 'sponsorship-agent' ); ?></th>
-			<th><?php esc_html_e( 'End', 'sponsorship-agent' ); ?></th>
-			<th><?php esc_html_e( 'Reference', 'sponsorship-agent' ); ?></th>
-			<th><?php esc_html_e( 'Note', 'sponsorship-agent' ); ?></th>
-			<th></th>
-		</tr></thead>
-		<tbody>
-		<?php
-		$rows   = $bookings;
-		$rows[] = array(); // Template row.
-		foreach ( $rows as $i => $b ) :
-			$is_tpl = ! $b;
-			$name   = $is_tpl ? 'spag_tpl' : 'spag_bookings[' . $i . ']';
-			$live   = $current && ! $is_tpl && $b === $current;
+	<div class="spag-when" data-field="spag_link_to" data-value="url">
+		<p><input type="url" name="spag_url" value="<?php echo esc_attr( $url ); ?>" class="widefat" placeholder="https://" aria-label="<?php esc_attr_e( 'Website URL', 'sponsorship-agent' ); ?>"></p>
+	</div>
+	<div class="spag-when" data-field="spag_link_to" data-value="page">
+		<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+			<select name="spag_page_id">
+				<option value="0"><?php esc_html_e( 'Choose a sponsor page', 'sponsorship-agent' ); ?></option>
+				<?php
+				$pages = get_posts(
+					array(
+						'post_type'      => 'spag_page',
+						'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+						'posts_per_page' => -1,
+						'orderby'        => 'title',
+						'order'          => 'ASC',
+					)
+				);
+				foreach ( $pages as $pg ) {
+					printf( '<option value="%d" %s>%s</option>', (int) $pg->ID, selected( $page_id, $pg->ID, false ), esc_html( $pg->post_title . ( 'publish' === $pg->post_status ? '' : ' (' . $pg->post_status . ')' ) ) );
+				}
+				?>
+			</select>
+			<?php if ( $page_id && get_post( $page_id ) ) : ?>
+				<a class="button" href="<?php echo esc_url( get_edit_post_link( $page_id ) ); ?>" target="_blank"><?php esc_html_e( 'Edit page', 'sponsorship-agent' ); ?></a>
+				<?php if ( 'publish' !== get_post_status( $page_id ) ) : ?>
+					<span class="description"><?php esc_html_e( 'Draft: walls link to it once it is published.', 'sponsorship-agent' ); ?></span>
+				<?php endif; ?>
+			<?php else : ?>
+				<button type="submit" name="spag_create_page" value="1" class="button"><?php esc_html_e( 'Create sponsor page', 'sponsorship-agent' ); ?></button>
+			<?php endif; ?>
+		</p>
+		<p class="description">
+			<?php
+			/* translators: %s: example URL */
+			echo esc_html( sprintf( __( 'A public page built with the block editor, at %s. "Create sponsor page" starts a draft with the logo and description.', 'sponsorship-agent' ), wp_make_link_relative( home_url( '/' . spag_page_base() . '/company-name/' ) ) ) );
 			?>
-			<tr <?php echo $is_tpl ? 'class="spag-tpl" hidden' : ''; ?> <?php echo $live ? 'style="font-weight:600"' : ''; ?>>
-				<td><select data-k="tier" name="<?php echo esc_attr( $name ); ?>[tier]">
-					<?php foreach ( $tiers as $t ) : ?>
-						<option value="<?php echo esc_attr( $t['slug'] ); ?>" <?php selected( $b['tier'] ?? '', $t['slug'] ); ?>><?php echo esc_html( $t['name'] ); ?></option>
-					<?php endforeach; ?>
-				</select></td>
-				<td><input data-k="start" type="date" name="<?php echo esc_attr( $name ); ?>[start]" value="<?php echo esc_attr( $b['start'] ?? '' ); ?>"></td>
-				<td><input data-k="end" type="date" name="<?php echo esc_attr( $name ); ?>[end]" value="<?php echo esc_attr( $b['end'] ?? '' ); ?>"></td>
-				<td><input data-k="ref" type="text" name="<?php echo esc_attr( $name ); ?>[ref]" value="<?php echo esc_attr( $b['ref'] ?? '' ); ?>" size="14"></td>
-				<td><input data-k="note" type="text" name="<?php echo esc_attr( $name ); ?>[note]" value="<?php echo esc_attr( $b['note'] ?? '' ); ?>"></td>
-				<td><button type="button" class="button-link spag-del" aria-label="<?php esc_attr_e( 'Remove booking', 'sponsorship-agent' ); ?>">&times;</button></td>
-			</tr>
-		<?php endforeach; ?>
-		</tbody>
-	</table>
-	<p><button type="button" class="button spag-add"><?php esc_html_e( 'Add booking', 'sponsorship-agent' ); ?></button></p>
-	<input type="hidden" name="spag_bookings_sent" value="1">
+		</p>
+	</div>
+
+	<p style="margin-top:16px"><strong><?php esc_html_e( 'Show on walls', 'sponsorship-agent' ); ?></strong></p>
+	<p>
+		<label><input type="radio" name="spag_status" value="active" <?php checked( $status, 'active' ); ?>> <?php esc_html_e( 'Always show', 'sponsorship-agent' ); ?></label><br>
+		<label><input type="radio" name="spag_status" value="auto" <?php checked( $status, 'auto' ); ?>> <?php esc_html_e( 'Between the start and end dates', 'sponsorship-agent' ); ?></label><br>
+		<label><input type="radio" name="spag_status" value="hidden" <?php checked( $status, 'hidden' ); ?>> <?php esc_html_e( 'Hide', 'sponsorship-agent' ); ?></label>
+	</p>
+	<div class="spag-when" data-field="spag_status" data-value="auto">
+		<p style="display:flex;gap:16px;flex-wrap:wrap">
+			<label><?php esc_html_e( 'Start date', 'sponsorship-agent' ); ?><br>
+				<input type="date" name="spag_start" value="<?php echo esc_attr( $dates['start'] ); ?>"></label>
+			<label><?php esc_html_e( 'End date', 'sponsorship-agent' ); ?><br>
+				<input type="date" name="spag_end" value="<?php echo esc_attr( $dates['end'] ); ?>"></label>
+		</p>
+		<p class="description"><?php esc_html_e( 'Shown from 00:00 on the start date to 23:59 on the end date (site timezone). Leave Start empty if it is already running, End empty for no end date.', 'sponsorship-agent' ); ?></p>
+		<?php if ( $ref ) : ?>
+			<p class="description">
+				<?php
+				/* translators: %s: external reference, e.g. woo:1234 */
+				echo esc_html( sprintf( __( 'Latest order: %s', 'sponsorship-agent' ), $ref ) );
+				?>
+			</p>
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+// Edit screen behaviour: show fields for the chosen option, logo import, logo advice per tier.
+add_action(
+	'admin_footer-post.php',
+	'spag_edit_screen_js'
+);
+add_action(
+	'admin_footer-post-new.php',
+	'spag_edit_screen_js'
+);
+
+/**
+ * Inline JS for the sponsor edit screen.
+ */
+function spag_edit_screen_js() {
+	if ( 'spag_sponsor' !== get_post_type() ) {
+		return;
+	}
+	?>
 	<script>
 	( function () {
-		var box = document.getElementById( 'spag_details' );
-		var body = box.querySelector( '.spag-bookings tbody' );
-		var n = body.rows.length;
-		box.querySelector( '.spag-add' ).addEventListener( 'click', function () {
-			var row = body.querySelector( '.spag-tpl' ).cloneNode( true );
-			row.hidden = false;
-			row.classList.remove( 'spag-tpl' );
-			row.querySelectorAll( '[data-k]' ).forEach( function ( f ) {
-				f.name = 'spag_bookings[' + n + '][' + f.dataset.k + ']';
+		function sync() {
+			document.querySelectorAll( '.spag-when' ).forEach( function ( box ) {
+				var on = document.querySelector( 'input[name="' + box.dataset.field + '"]:checked' );
+				box.hidden = ! on || on.value !== box.dataset.value;
 			} );
-			n++;
-			body.insertBefore( row, body.querySelector( '.spag-tpl' ) );
-		} );
-		body.addEventListener( 'click', function ( e ) {
-			if ( e.target.classList.contains( 'spag-del' ) ) {
-				e.target.closest( 'tr' ).remove();
+			var hint = document.querySelector( '.spag-logo-hint' );
+			var tier = document.querySelector( '#spag_tierdiv input[type=radio]:checked' );
+			if ( hint ) {
+				var hints = JSON.parse( hint.dataset.hints );
+				hint.textContent = hints[ tier ? tier.value : 0 ] || hints[ 0 ];
 			}
+		}
+		document.addEventListener( 'change', sync );
+		sync();
+
+		// Render SVG markup to a PNG, longest side up to 1200 px, transparent background.
+		function svgToPng( markup ) {
+			return new Promise( function ( resolve, reject ) {
+				var doc = new DOMParser().parseFromString( markup, 'image/svg+xml' );
+				var svg = doc.documentElement;
+				if ( ! svg || 'svg' !== svg.nodeName.toLowerCase() ) {
+					return reject( new Error( <?php echo wp_json_encode( __( 'This SVG could not be read.', 'sponsorship-agent' ) ); ?> ) );
+				}
+				var vb = ( svg.getAttribute( 'viewBox' ) || '' ).split( /[\s,]+/ ).map( parseFloat );
+				var size = function ( attr ) {
+					var v = svg.getAttribute( attr ) || '';
+					return -1 === v.indexOf( '%' ) ? parseFloat( v ) : 0;
+				};
+				var w = size( 'width' ) || vb[ 2 ] || 300;
+				var h = size( 'height' ) || vb[ 3 ] || 150;
+				if ( ! svg.getAttribute( 'viewBox' ) ) {
+					svg.setAttribute( 'viewBox', '0 0 ' + w + ' ' + h );
+				}
+				var scale = 1200 / Math.max( w, h );
+				var cw = Math.round( w * scale ), ch = Math.round( h * scale );
+				svg.setAttribute( 'width', cw );
+				svg.setAttribute( 'height', ch );
+				var src = URL.createObjectURL( new Blob( [ new XMLSerializer().serializeToString( svg ) ], { type: 'image/svg+xml' } ) );
+				var img = new Image();
+				img.onload = function () {
+					var c = document.createElement( 'canvas' );
+					c.width = cw;
+					c.height = ch;
+					c.getContext( '2d' ).drawImage( img, 0, 0, cw, ch );
+					URL.revokeObjectURL( src );
+					c.toBlob( function ( blob ) {
+						blob ? resolve( blob ) : reject( new Error( 'PNG' ) );
+					}, 'image/png' );
+				};
+				img.onerror = function () {
+					reject( new Error( <?php echo wp_json_encode( __( 'This SVG could not be drawn.', 'sponsorship-agent' ) ); ?> ) );
+				};
+				img.src = src;
+			} );
+		}
+
+		document.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '.spag-logo-import' );
+			if ( ! b ) {
+				return;
+			}
+			var box = document.querySelector( '#postimagediv .inside' );
+			var url = box.querySelector( '.spag-logo-url' ).value;
+			if ( ! url ) {
+				return;
+			}
+			b.disabled = true;
+			function post( extra ) {
+				var body = new FormData();
+				body.append( 'action', 'spag_import_logo' );
+				body.append( '_ajax_nonce', b.dataset.nonce );
+				body.append( 'post', b.dataset.post );
+				Object.keys( extra ).forEach( function ( k ) {
+					if ( 'file' === k ) {
+						body.append( k, extra[ k ], 'logo.png' );
+					} else {
+						body.append( k, extra[ k ] );
+					}
+				} );
+				return fetch( ajaxurl, { method: 'POST', body: body, credentials: 'same-origin' } ).then( function ( r ) {
+					return r.json();
+				} );
+			}
+			function done( r ) {
+				if ( r.success && r.data.svg ) {
+					// SVG: draw it to a canvas and upload the PNG.
+					return svgToPng( r.data.svg ).then( function ( png ) {
+						return post( { file: png } );
+					} ).then( done );
+				}
+				if ( r.success ) {
+					box.innerHTML = r.data.html;
+					sync();
+				} else {
+					window.alert( r.data );
+					b.disabled = false;
+				}
+			}
+			post( { url: url } ).then( done ).catch( function ( err ) {
+				window.alert( err.message || err );
+				b.disabled = false;
+			} );
 		} );
 	} )();
 	</script>
@@ -159,25 +368,59 @@ add_action(
 			return;
 		}
 		update_post_meta( $post_id, 'spag_url', esc_url_raw( wp_unslash( $_POST['spag_url'] ?? '' ) ) );
-		$status = sanitize_key( $_POST['spag_status'] ?? 'auto' );
-		update_post_meta( $post_id, 'spag_status', in_array( $status, array( 'auto', 'active', 'hidden' ), true ) ? $status : 'auto' );
+		update_post_meta( $post_id, 'spag_link_to', 'page' === ( $_POST['spag_link_to'] ?? '' ) ? 'page' : 'url' );
+		update_post_meta( $post_id, 'spag_page_id', absint( $_POST['spag_page_id'] ?? 0 ) );
+		$status = sanitize_key( $_POST['spag_status'] ?? 'active' );
+		update_post_meta( $post_id, 'spag_status', in_array( $status, array( 'auto', 'active', 'hidden' ), true ) ? $status : 'active' );
 
-		if ( isset( $_POST['spag_bookings_sent'] ) ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned in spag_clean_booking().
-			$rows = array_values( (array) wp_unslash( $_POST['spag_bookings'] ?? array() ) );
-			$rows = array_filter(
-				$rows,
-				function ( $r ) {
-					return ! empty( $r['start'] );
-				}
-			);
-			$r = spag_set_bookings( $post_id, $rows );
-			if ( is_wp_error( $r ) ) {
-				set_transient( 'spag_error_' . get_current_user_id(), $r->get_error_message(), 60 );
+		$r = spag_set_dates( $post_id, sanitize_text_field( wp_unslash( $_POST['spag_start'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['spag_end'] ?? '' ) ) );
+		if ( is_wp_error( $r ) ) {
+			set_transient( 'spag_error_' . get_current_user_id(), $r->get_error_message(), 60 );
+		}
+
+		if ( ! empty( $_POST['spag_create_page'] ) && current_user_can( 'edit_posts' ) ) {
+			$page = spag_create_sponsor_page( $post_id );
+			if ( ! is_wp_error( $page ) ) {
+				update_post_meta( $post_id, 'spag_link_to', 'page' );
+				update_post_meta( $post_id, 'spag_page_id', $page );
 			}
 		}
 	}
 );
+
+/**
+ * Create a draft sponsor page: logo, description and website button as blocks.
+ *
+ * @param int $sponsor_id Sponsor ID.
+ * @return int|WP_Error Page ID.
+ */
+function spag_create_sponsor_page( $sponsor_id ) {
+	$sponsor = get_post( $sponsor_id );
+	$blocks  = '';
+	$logo    = (int) get_post_thumbnail_id( $sponsor );
+	if ( $logo ) {
+		$src     = wp_get_attachment_image_url( $logo, 'large' );
+		$blocks .= '<!-- wp:image {"id":' . $logo . ',"sizeSlug":"large"} --><figure class="wp-block-image size-large"><img src="' . esc_url( $src ) . '" alt="' . esc_attr( $sponsor->post_title ) . '" class="wp-image-' . $logo . '"/></figure><!-- /wp:image -->' . "\n\n";
+	}
+	foreach ( preg_split( '/\n\s*\n/', trim( $sponsor->post_content ) ) as $para ) {
+		if ( '' !== trim( $para ) ) {
+			$blocks .= '<!-- wp:paragraph --><p>' . wp_kses_post( trim( $para ) ) . '</p><!-- /wp:paragraph -->' . "\n\n";
+		}
+	}
+	$url = get_post_meta( $sponsor_id, 'spag_url', true );
+	if ( $url ) {
+		$blocks .= '<!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="' . esc_url( $url ) . '" rel="sponsored noopener" target="_blank">' . esc_html__( 'Visit website', 'sponsorship-agent' ) . '</a></div><!-- /wp:button --></div><!-- /wp:buttons -->';
+	}
+	return wp_insert_post(
+		array(
+			'post_type'    => 'spag_page',
+			'post_status'  => 'draft',
+			'post_title'   => $sponsor->post_title,
+			'post_content' => $blocks,
+		),
+		true
+	);
+}
 
 add_action(
 	'admin_notices',
@@ -185,7 +428,7 @@ add_action(
 		$err = get_transient( 'spag_error_' . get_current_user_id() );
 		if ( $err ) {
 			delete_transient( 'spag_error_' . get_current_user_id() );
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'Bookings not saved:', 'sponsorship-agent' ) . ' ' . esc_html( $err ) . '</p></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html( $err ) . '</p></div>';
 		}
 	}
 );
@@ -195,17 +438,18 @@ add_action(
 add_filter(
 	'manage_spag_sponsor_posts_columns',
 	function ( $cols ) {
-		$new = array();
+		// Title first, Status after it, Logo last. Date stays.
+		$new = array( 'cb' => $cols['cb'] ?? '', 'title' => $cols['title'] ?? __( 'Title', 'sponsorship-agent' ) );
+		$new['spag_status'] = __( 'Status', 'sponsorship-agent' );
 		foreach ( $cols as $k => $v ) {
-			if ( 'title' === $k ) {
-				$new['spag_logo'] = __( 'Logo', 'sponsorship-agent' );
-			}
-			$new[ $k ] = $v;
-			if ( 'title' === $k ) {
-				$new['spag_status'] = __( 'Status', 'sponsorship-agent' );
+			if ( ! isset( $new[ $k ] ) ) {
+				$new[ $k ] = $v;
 			}
 		}
-		unset( $new['date'] );
+		$new['spag_logo'] = __( 'Logo', 'sponsorship-agent' );
+		if ( isset( $new['taxonomy-spag_tier'] ) ) {
+			$new['taxonomy-spag_tier'] = __( 'Tier', 'sponsorship-agent' );
+		}
 		return $new;
 	}
 );
@@ -214,10 +458,18 @@ add_action(
 	'manage_spag_sponsor_posts_custom_column',
 	function ( $col, $id ) {
 		if ( 'spag_logo' === $col ) {
-			echo get_the_post_thumbnail( $id, 'medium', array( 'style' => 'max-width:120px;max-height:40px;width:auto;height:auto' ) );
+			$logo = get_the_post_thumbnail( $id, 'medium' );
+			$data = spag_sponsor_data( get_post( $id ) );
+			// Same link as on walls: website or sponsor page, new tab per settings.
+			echo $logo && $data['url'] ? '<a' . spag_link_attrs( $data['url'], $data['internal'] ) . '>' . $logo . '</a>' : $logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core image HTML and escaped attributes.
 		} elseif ( 'spag_status' === $col ) {
-			$active = spag_is_active( $id );
-			printf( '<span style="color:%s">%s</span>', $active ? '#008a20' : '#787c82', esc_html( spag_status_label( $id ) ) );
+			$on = spag_is_active( $id );
+			printf(
+				'<span class="spag-status spag-status--%1$s">%2$s</span><br><span class="spag-why">%3$s</span>',
+				$on ? 'active' : 'hidden',
+				$on ? esc_html__( 'Active', 'sponsorship-agent' ) : esc_html__( 'Hidden', 'sponsorship-agent' ),
+				esc_html( spag_status_reason( $id ) )
+			);
 		}
 	},
 	10,
@@ -227,18 +479,156 @@ add_action(
 add_action(
 	'admin_head',
 	function () {
-		echo '<style>.column-spag_logo{width:130px}.taxonomy-spag_tier .term-parent-wrap{display:none}</style>';
+		echo '<style>.spag-status{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;line-height:1.6;font-weight:600}.spag-status--active{background:#edfaef;color:#007017}.spag-status--hidden{background:#f0f0f1;color:#646970}.spag-why{font-size:12px;color:#646970}.column-spag_logo{width:150px}.column-spag_logo img{display:block;max-height:40px!important;max-width:120px!important;width:auto!important;height:auto!important}.taxonomy-spag_tier .term-parent-wrap{display:none}</style>';
 	}
 );
 
-// Sponsors list: alphabetical by default.
+/**
+ * Status filter options for the Sponsors list.
+ *
+ * @return array key => label
+ */
+function spag_status_filters() {
+	return array(
+		'active' => __( 'Active', 'sponsorship-agent' ),
+		'hidden' => __( 'Hidden', 'sponsorship-agent' ),
+	);
+}
+
+add_filter(
+	'manage_edit-spag_sponsor_sortable_columns',
+	function ( $cols ) {
+		$cols['spag_status']        = 'spag_status';
+		$cols['taxonomy-spag_tier'] = 'spag_tier';
+		$cols['spag_logo']          = 'spag_logo';
+		return $cols;
+	}
+);
+
+// Filters above the Sponsors list: status, tier, logo.
+add_action(
+	'restrict_manage_posts',
+	function ( $type ) {
+		if ( 'spag_sponsor' !== $type ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- list filters.
+		$status = sanitize_key( $_GET['spag_status'] ?? '' );
+		$tier   = sanitize_title( wp_unslash( $_GET['spag_tier'] ?? '' ) );
+		$logo   = sanitize_key( $_GET['spag_logo'] ?? '' );
+		// phpcs:enable
+		echo '<select name="spag_status"><option value="">' . esc_html__( 'All statuses', 'sponsorship-agent' ) . '</option>';
+		foreach ( spag_status_filters() as $k => $label ) {
+			echo '<option value="' . esc_attr( $k ) . '"' . selected( $status, $k, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><select name="spag_tier"><option value="">' . esc_html__( 'All tiers', 'sponsorship-agent' ) . '</option>';
+		foreach ( spag_get_tiers() as $t ) {
+			echo '<option value="' . esc_attr( $t['slug'] ) . '"' . selected( $tier, $t['slug'], false ) . '>' . esc_html( $t['name'] ) . '</option>';
+		}
+		echo '</select><select name="spag_logo"><option value="">' . esc_html__( 'Logo or not', 'sponsorship-agent' ) . '</option>';
+		echo '<option value="yes"' . selected( $logo, 'yes', false ) . '>' . esc_html__( 'With logo', 'sponsorship-agent' ) . '</option>';
+		echo '<option value="no"' . selected( $logo, 'no', false ) . '>' . esc_html__( 'Without logo', 'sponsorship-agent' ) . '</option></select>';
+	}
+);
+
+// Apply the list filters and sorting. Status depends on today's date, so status
+// filtering and sorting by status, tier or logo happen in PHP and feed post__in.
 add_action(
 	'pre_get_posts',
 	function ( $q ) {
-		if ( $q->is_main_query() && 'spag_sponsor' === $q->get( 'post_type' ) && ! $q->get( 'orderby' ) ) {
-			$q->set( 'orderby', 'title' );
-			$q->set( 'order', 'ASC' );
+		if ( ! is_admin() || ! $q->is_main_query() || 'spag_sponsor' !== $q->get( 'post_type' ) ) {
+			return;
 		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- list filters.
+		$status = sanitize_key( $_GET['spag_status'] ?? '' );
+		$tier   = sanitize_title( wp_unslash( $_GET['spag_tier'] ?? '' ) );
+		$logo   = sanitize_key( $_GET['spag_logo'] ?? '' );
+		// phpcs:enable
+		$orderby = $q->get( 'orderby' );
+
+		if ( $tier ) {
+			$q->set(
+				'tax_query',
+				array(
+					array(
+						'taxonomy' => 'spag_tier',
+						'field'    => 'slug',
+						'terms'    => $tier,
+					),
+				)
+			);
+		}
+		if ( 'yes' === $logo || 'no' === $logo ) {
+			$q->set(
+				'meta_query',
+				array(
+					array(
+						'key'     => '_thumbnail_id',
+						'compare' => 'yes' === $logo ? 'EXISTS' : 'NOT EXISTS',
+					),
+				)
+			);
+		}
+
+		if ( ! $orderby ) {
+			$q->set( 'orderby', 'ID' );
+			$q->set( 'order', 'DESC' );
+		}
+		if ( ! $status && ! in_array( $orderby, array( 'spag_status', 'spag_tier', 'spag_logo' ), true ) ) {
+			return;
+		}
+
+		$ids = get_posts(
+			array(
+				'post_type'      => 'spag_sponsor',
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		if ( $status ) {
+			$ids = array_values(
+				array_filter(
+					$ids,
+					function ( $id ) use ( $status ) {
+						return ( 'active' === $status ) === spag_is_active( $id );
+					}
+				)
+			);
+		}
+		if ( in_array( $orderby, array( 'spag_status', 'spag_tier', 'spag_logo' ), true ) ) {
+			// Active first (dated, then always shown), then hidden: starting soon, expired, no dates, set to hide.
+			$order = array_flip( array( 'active', 'visible', 'upcoming', 'expired', 'none', 'hidden' ) );
+			$key   = function ( $id ) use ( $orderby, $order ) {
+				if ( 'spag_status' === $orderby ) {
+					$d  = spag_get_dates( $id );
+					$st = spag_status_key( $id );
+					// Group by status. Inside a group: soonest end (or start) first; expired: most recent first.
+					$date = 'upcoming' === $st ? $d['start'] : $d['end'];
+					$ts   = $date ? strtotime( $date ) : 0;
+					return sprintf( '%d-%010d', $order[ $st ], 'expired' === $st ? 9999999999 - $ts : $ts );
+				}
+				if ( 'spag_tier' === $orderby ) {
+					$t = spag_sponsor_tier( $id );
+					$t = $t ? spag_tier_data( get_term_by( 'slug', $t, 'spag_tier' ) ) : array();
+					return sprintf( '%05d', 99999 - ( $t['rank'] ?? -1 ) );
+				}
+				return has_post_thumbnail( $id ) ? '0' : '1';
+			};
+			$keys = array();
+			foreach ( $ids as $i => $id ) {
+				$keys[ $id ] = $key( $id ) . sprintf( '-%05d', $i ); // Title order breaks ties.
+			}
+			asort( $keys, SORT_STRING );
+			$ids = array_keys( $keys );
+			if ( 'desc' === strtolower( $q->get( 'order' ) ) ) {
+				$ids = array_reverse( $ids );
+			}
+			$q->set( 'orderby', 'post__in' );
+		}
+		$q->set( 'post__in', $ids ? $ids : array( 0 ) );
 	}
 );
 
@@ -252,7 +642,7 @@ add_action(
 function spag_tier_fields() {
 	return array(
 		'spag_rank'       => array( __( 'Rank', 'sponsorship-agent' ), __( 'Higher rank = more important tier. Used for sorting and for "highest tier" on past sponsor walls.', 'sponsorship-agent' ) ),
-		'spag_logo_width' => array( __( 'Logo width (px)', 'sponsorship-agent' ), __( 'Logo size on walls and in email HTML for this tier.', 'sponsorship-agent' ) ),
+		'spag_logo_width' => array( __( 'Logo width (px)', 'sponsorship-agent' ), __( 'Logo size on walls and in email HTML for this tier. 0 = full width.', 'sponsorship-agent' ) ),
 		'spag_spots'      => array( __( 'Spots per period', 'sponsorship-agent' ), __( 'How many sponsors this tier can have at once. 0 = unlimited. Store integrations can replace this with their own stock.', 'sponsorship-agent' ) ),
 	);
 }
@@ -263,6 +653,7 @@ add_action(
 		foreach ( spag_tier_fields() as $key => $f ) {
 			printf( '<div class="form-field"><label for="%1$s">%2$s</label><input type="number" min="0" name="%1$s" id="%1$s" value=""><p>%3$s</p></div>', esc_attr( $key ), esc_html( $f[0] ), esc_html( $f[1] ) );
 		}
+		echo '<div class="form-field"><label for="spag_logo_shape">' . esc_html__( 'Logo shape', 'sponsorship-agent' ) . '</label>' . spag_shape_select( 'free' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in spag_shape_select().
 		echo '<div class="form-field"><label for="spag_period">' . esc_html__( 'Period', 'sponsorship-agent' ) . '</label><select name="spag_period" id="spag_period"><option value="month">' . esc_html__( 'Month', 'sponsorship-agent' ) . '</option><option value="year">' . esc_html__( 'Year', 'sponsorship-agent' ) . '</option></select></div>';
 		wp_nonce_field( 'spag_tier', 'spag_tier_nonce' );
 	}
@@ -274,11 +665,26 @@ add_action(
 		foreach ( spag_tier_fields() as $key => $f ) {
 			printf( '<tr class="form-field"><th><label for="%1$s">%2$s</label></th><td><input type="number" min="0" name="%1$s" id="%1$s" value="%3$s"><p class="description">%4$s</p></td></tr>', esc_attr( $key ), esc_html( $f[0] ), esc_attr( get_term_meta( $term->term_id, $key, true ) ), esc_html( $f[1] ) );
 		}
+		echo '<tr class="form-field"><th><label for="spag_logo_shape">' . esc_html__( 'Logo shape', 'sponsorship-agent' ) . '</label></th><td>' . spag_shape_select( get_term_meta( $term->term_id, 'spag_logo_shape', true ) ?: 'free' ) . '<p class="description">' . esc_html__( 'Boxes fit every logo inside the same shape, so a row of logos lines up. The sponsor edit screen tells people what size to upload.', 'sponsorship-agent' ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in spag_shape_select().
 		$period = get_term_meta( $term->term_id, 'spag_period', true ) ?: 'month';
 		echo '<tr class="form-field"><th><label for="spag_period">' . esc_html__( 'Period', 'sponsorship-agent' ) . '</label></th><td><select name="spag_period" id="spag_period"><option value="month"' . selected( $period, 'month', false ) . '>' . esc_html__( 'Month', 'sponsorship-agent' ) . '</option><option value="year"' . selected( $period, 'year', false ) . '>' . esc_html__( 'Year', 'sponsorship-agent' ) . '</option></select></td></tr>';
 		wp_nonce_field( 'spag_tier', 'spag_tier_nonce' );
 	}
 );
+
+/**
+ * Logo shape select.
+ *
+ * @param string $value Current shape.
+ * @return string
+ */
+function spag_shape_select( $value ) {
+	$html = '<select name="spag_logo_shape" id="spag_logo_shape">';
+	foreach ( spag_logo_shapes() as $k => $shape ) {
+		$html .= '<option value="' . esc_attr( $k ) . '"' . selected( $value, $k, false ) . '>' . esc_html( $shape[0] ) . '</option>';
+	}
+	return $html . '</select>';
+}
 
 /**
  * Save tier fields.
@@ -295,6 +701,8 @@ function spag_save_tier( $term_id ) {
 		}
 	}
 	update_term_meta( $term_id, 'spag_period', 'year' === ( $_POST['spag_period'] ?? '' ) ? 'year' : 'month' );
+	$shape = sanitize_key( $_POST['spag_logo_shape'] ?? 'free' );
+	update_term_meta( $term_id, 'spag_logo_shape', isset( spag_logo_shapes()[ $shape ] ) ? $shape : 'free' );
 }
 add_action( 'created_spag_tier', 'spag_save_tier' );
 add_action( 'edited_spag_tier', 'spag_save_tier' );
@@ -304,7 +712,7 @@ add_filter(
 	function ( $cols ) {
 		unset( $cols['description'] );
 		$cols['spag_rank']  = __( 'Rank', 'sponsorship-agent' );
-		$cols['spag_width'] = __( 'Logo width', 'sponsorship-agent' );
+		$cols['spag_width'] = __( 'Logo', 'sponsorship-agent' );
 		$cols['spag_stock'] = __( 'This period', 'sponsorship-agent' );
 		return $cols;
 	}
@@ -318,7 +726,7 @@ add_filter(
 			return (string) $t['rank'];
 		}
 		if ( 'spag_width' === $col ) {
-			return $t['logo_width'] . 'px';
+			return esc_html( ( $t['logo_width'] ? $t['logo_width'] . 'px' : __( 'Full width', 'sponsorship-agent' ) ) . ', ' . strtolower( spag_logo_shapes()[ $t['logo_shape'] ][0] ?? '' ) );
 		}
 		if ( 'spag_stock' === $col ) {
 			$a = spag_tier_availability( $t['slug'] );
@@ -355,10 +763,10 @@ add_action(
 						'same_tab'        => empty( $in['same_tab'] ) ? 0 : 1,
 						'exclude_expired' => empty( $in['exclude_expired'] ) ? 0 : 1,
 						'show_desc'       => empty( $in['show_desc'] ) ? 0 : 1,
-						'single_pages'    => empty( $in['single_pages'] ) ? 0 : 1,
+						'page'            => absint( $in['page'] ?? spag_setting( 'page' ) ),
+						'slug'            => sanitize_title( $in['slug'] ?? spag_setting( 'slug' ) ) ?: 'sponsors',
 						'template'        => array_key_exists( $in['template'] ?? '', spag_templates() ) ? $in['template'] : 'grid',
 						'sort'            => in_array( $in['sort'] ?? '', array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $in['sort'] : 'tier',
-						'slug'            => sanitize_title( $in['slug'] ?? 'sponsors' ) ?: 'sponsors',
 					);
 				},
 			)
@@ -366,24 +774,78 @@ add_action(
 	}
 );
 
-// Rewrite rules change when sponsor pages are switched on or the slug changes.
+/* ---------- Settings > Permalinks: sponsor page base ---------- */
+
 add_action(
-	'update_option_spag_settings',
+	'admin_init',
 	function () {
-		update_option( 'spag_flush', 1 );
+		add_settings_field( 'spag_base', __( 'Sponsor pages', 'sponsorship-agent' ), 'spag_permalink_field', 'permalink', 'optional' );
 	}
 );
+
+/**
+ * Sponsor page base choice on Settings > Permalinks.
+ */
+function spag_permalink_field() {
+	$page = (int) spag_setting( 'page' );
+	$slug = spag_setting( 'slug' );
+	$mode = $page ? 'page' : ( 'sponsors' !== $slug ? 'custom' : 'default' );
+	$home = esc_html( home_url( '/' ) );
+	wp_nonce_field( 'spag_base', 'spag_base_nonce' );
+	?>
+	<fieldset id="spag-base">
+		<label><input type="radio" name="spag_base_mode" value="default" <?php checked( $mode, 'default' ); ?>> <?php esc_html_e( 'Default', 'sponsorship-agent' ); ?> <code><?php echo $home; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>sponsors/company-name/</code></label><br>
+		<label><input type="radio" name="spag_base_mode" value="page" <?php checked( $mode, 'page' ); ?>> <?php esc_html_e( 'Under a page', 'sponsorship-agent' ); ?></label>
+		<?php
+		wp_dropdown_pages(
+			array(
+				'name'              => 'spag_base_page',
+				'selected'          => $page, // phpcs:ignore WordPress.WP.PostsPerPage -- not a query arg.
+				'show_option_none'  => __( 'Choose a page', 'sponsorship-agent' ),
+				'option_none_value' => 0,
+			)
+		);
+		?>
+		<code><?php echo $home . esc_html( $page ? get_page_uri( $page ) : __( 'page', 'sponsorship-agent' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>/company-name/</code><br>
+		<label><input type="radio" name="spag_base_mode" value="custom" <?php checked( $mode, 'custom' ); ?>> <?php esc_html_e( 'Custom base', 'sponsorship-agent' ); ?></label>
+		<code><?php echo $home; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></code><input type="text" name="spag_base_slug" value="<?php echo esc_attr( 'custom' === $mode ? $slug : '' ); ?>" class="regular-text code" style="width:10em" placeholder="sponsors"><code>/company-name/</code>
+		<p class="description"><?php esc_html_e( 'Sponsor pages have no list page of their own, so the base address stays free for a normal page, such as one asking for sponsors. Avoid a page with child pages of its own.', 'sponsorship-agent' ); ?></p>
+	</fieldset>
+	<?php
+}
+
+// Save it: the Permalinks screen does not save custom fields by itself.
 add_action(
-	'init',
+	'load-options-permalink.php',
 	function () {
-		if ( get_option( 'spag_flush' ) ) {
-			delete_option( 'spag_flush' );
-			flush_rewrite_rules();
+		if ( ! isset( $_POST['spag_base_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['spag_base_nonce'] ), 'spag_base' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
 		}
-	},
-	99
+		$mode     = sanitize_key( $_POST['spag_base_mode'] ?? 'default' );
+		$settings = spag_setting();
+		$page     = absint( $_POST['spag_base_page'] ?? 0 );
+		$slug     = sanitize_title( wp_unslash( $_POST['spag_base_slug'] ?? '' ) );
+
+		$settings['page'] = 'page' === $mode ? $page : 0;
+		$settings['slug'] = 'custom' === $mode && $slug ? $slug : 'sponsors';
+		update_option( 'spag_settings', $settings );
+		delete_option( 'spag_flush' );
+		spag_register_content(); // Re-register with the new base, then rebuild the rules now.
+		flush_rewrite_rules();
+	}
 );
 
+// Sponsor page URLs change with the sponsors page or URL base.
+add_action(
+	'update_option_spag_settings',
+	function ( $old, $new ) {
+		if ( ( $old['slug'] ?? '' ) !== ( $new['slug'] ?? '' ) || ( $old['page'] ?? 0 ) !== ( $new['page'] ?? 0 ) ) {
+			update_option( 'spag_flush', 1 );
+		}
+	},
+	10,
+	2
+);
 /**
  * Settings page.
  */
@@ -427,15 +889,17 @@ function spag_settings_page() {
 				</select></td></tr>
 				<?php
 				$check( 'exclude_expired', __( 'Expired sponsors', 'sponsorship-agent' ), __( 'Hide expired sponsors by default (walls can still ask for "past" or "all").', 'sponsorship-agent' ) );
-				$check( 'show_desc', __( 'Descriptions', 'sponsorship-agent' ), __( 'Show short descriptions in cards, spotlight and email HTML.', 'sponsorship-agent' ) );
+				$check( 'show_desc', __( 'Descriptions', 'sponsorship-agent' ), __( 'Show descriptions in cards, spotlight and email HTML.', 'sponsorship-agent' ) );
 				$check( 'same_tab', __( 'Links', 'sponsorship-agent' ), __( 'Open sponsor links in the same tab (default: new tab).', 'sponsorship-agent' ) );
 				?>
 			</table>
-			<h2><?php esc_html_e( 'Sponsor pages', 'sponsorship-agent' ); ?></h2>
-			<table class="form-table" role="presentation">
-				<?php $check( 'single_pages', __( 'Public pages', 'sponsorship-agent' ), __( 'Give each sponsor a public page with the long description, linked from cards.', 'sponsorship-agent' ) ); ?>
-				<tr><th><?php esc_html_e( 'URL base', 'sponsorship-agent' ); ?></th><td><code><?php echo esc_html( home_url( '/' ) ); ?></code><input type="text" name="spag_settings[slug]" value="<?php echo esc_attr( $s['slug'] ); ?>" class="regular-text" style="width:12em"><code>/company-name/</code></td></tr>
-			</table>
+			<p><?php
+			printf(
+				/* translators: %s: link to Settings > Permalinks */
+				esc_html__( 'Sponsor page addresses are set in %s.', 'sponsorship-agent' ),
+				'<a href="' . esc_url( admin_url( 'options-permalink.php#spag-base' ) ) . '">' . esc_html__( 'Settings > Permalinks', 'sponsorship-agent' ) . '</a>'
+			);
+			?></p>
 			<?php submit_button(); ?>
 		</form>
 		<h2><?php esc_html_e( 'How to show sponsors', 'sponsorship-agent' ); ?></h2>
