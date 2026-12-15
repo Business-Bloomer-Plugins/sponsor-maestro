@@ -1187,3 +1187,15 @@ function spag_link_summary( $link ) {
 	$rel = preg_match( '/\b(sponsored|nofollow)\b/', $link['rel'] ) ? $link['rel'] : trim( 'dofollow ' . $link['rel'] );
 	return $rel . ', ' . ( $link['new_tab'] ? __( 'new tab', 'sponsorship-agent' ) : __( 'same tab', 'sponsorship-agent' ) );
 }
+
+add_filter(
+	'plugin_action_links_' . plugin_basename( SPAG_FILE ),
+	function ( $links ) {
+		array_unshift(
+			$links,
+			'<a href="' . esc_url( admin_url( 'edit.php?post_type=spag_sponsor&page=spag-settings' ) ) . '">' . esc_html__( 'Settings', 'sponsorship-agent' ) . '</a>',
+			'<a href="' . esc_url( admin_url( 'edit.php?post_type=spag_sponsor' ) ) . '">' . esc_html__( 'Sponsors', 'sponsorship-agent' ) . '</a>'
+		);
+		return $links;
+	}
+);
