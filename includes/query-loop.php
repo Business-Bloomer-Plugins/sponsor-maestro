@@ -123,6 +123,56 @@ function spag_sponsor_block_link( $content, $block, $instance ) {
 	return $tags->get_updated_html();
 }
 
+add_filter( 'render_block_core/post-featured-image', 'spag_sponsor_logo_balance', 11, 3 );
+
+/**
+ * Sponsor logos in Query Loops get the same visual weight: wide logos come out
+ * shorter, square ones taller. Set the base height with the --spag-logo-h CSS variable.
+ *
+ * @param string   $content  Block HTML.
+ * @param array    $block    Parsed block.
+ * @param WP_Block $instance Block instance.
+ * @return string
+ */
+function spag_sponsor_logo_balance( $content, $block, $instance ) {
+	$post_id = (int) ( $instance->context['postId'] ?? 0 );
+	if ( ! $post_id || '' === $content || 'spag_sponsor' !== get_post_type( $post_id ) ) {
+		return $content;
+	}
+	$meta = wp_get_attachment_metadata( (int) get_post_thumbnail_id( $post_id ) );
+	if ( empty( $meta['width'] ) || empty( $meta['height'] ) ) {
+		return $content;
+	}
+	// A 3:1 logo keeps the base height; others scale so they cover the same area.
+	$ratio = $meta['width'] / $meta['height'];
+	$scale = min( 1.5, sqrt( 3 / $ratio ) );
+	$tags  = new WP_HTML_Tag_Processor( $content );
+	if ( ! $tags->next_tag( 'figure' ) ) {
+		return $content;
+	}
+	$tags->add_class( 'spag-logo-balanced' );
+	$style = (string) $tags->get_attribute( 'style' );
+	$tags->set_attribute( 'style', rtrim( $style, '; ' ) . ( '' === $style ? '' : ';' ) . '--spag-logo-scale:' . round( $scale, 3 ) . ';--spag-logo-ratio:' . round( $ratio, 3 ) );
+	return $tags->get_updated_html();
+}
+
+add_action( 'init', 'spag_query_loop_styles' );
+
+/**
+ * Logo sizing styles, loaded only where a Featured Image block is used.
+ */
+function spag_query_loop_styles() {
+	wp_enqueue_block_style(
+		'core/post-featured-image',
+		array(
+			'handle' => 'spag-query-loop',
+			'src'    => SPAG_URL . 'assets/query-loop.css',
+			'path'   => SPAG_DIR . 'assets/query-loop.css',
+			'ver'    => SPAG_VERSION,
+		)
+	);
+}
+
 add_filter( 'render_block_core/post-content', 'spag_sponsor_content_links', 10, 3 );
 
 /**

@@ -1,0 +1,4 @@
+/* Sponsor logos in Query Loops: every logo gets the same visual weight, whatever its shape. */
+.wp-block-post-featured-image.spag-logo-balanced{display:flex;align-items:center;aspect-ratio:auto!important;height:auto}
+.spag-logo-balanced a{display:flex;align-items:center;max-width:100%}
+.spag-logo-balanced img{aspect-ratio:auto!important;--spag-h:calc(var(--spag-logo-h,40px) * var(--spag-logo-scale,1));width:calc(var(--spag-h) * var(--spag-logo-ratio,3))!important;max-width:100%;height:var(--spag-h)!important;object-fit:contain;object-position:left center}
