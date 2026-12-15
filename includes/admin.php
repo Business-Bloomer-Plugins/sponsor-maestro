@@ -175,6 +175,25 @@ function spag_details_box( $post ) {
 		&nbsp;&nbsp;
 		<label><input type="radio" name="spag_link_to" value="page" <?php checked( $link_to, 'page' ); ?>> <?php esc_html_e( 'A sponsor page on this site, which links to the website', 'sponsorship-agent' ); ?></label>
 	</p>
+	<?php
+	$own_rel = (string) get_post_meta( $post->ID, 'spag_link_rel', true );
+	$own_tab = (string) get_post_meta( $post->ID, 'spag_link_new_tab', true );
+	$custom  = '' !== $own_rel || '' !== $own_tab;
+	$default = spag_link_settings();
+	$eff     = spag_link_settings( $post->ID );
+	?>
+	<p><strong><?php esc_html_e( 'Link attributes', 'sponsorship-agent' ); ?></strong></p>
+	<p>
+		<label><input type="radio" name="spag_link_mode" value="default" <?php checked( ! $custom ); ?>> <?php
+		/* translators: %s: default rel and tab, e.g. "sponsored nofollow, new tab" */
+		echo esc_html( sprintf( __( 'Default (%s)', 'sponsorship-agent' ), spag_link_summary( $default ) ) );
+		?></label>
+		&nbsp;&nbsp;
+		<label><input type="radio" name="spag_link_mode" value="custom" <?php checked( $custom ); ?>> <?php esc_html_e( 'Custom for this sponsor', 'sponsorship-agent' ); ?></label>
+	</p>
+	<div class="spag-when" data-field="spag_link_mode" data-value="custom">
+		<?php spag_link_fields( 'spag_link_rel[]', 'spag_link_new_tab', explode( ' ', $eff['rel'] ), $eff['new_tab'] ); ?>
+	</div>
 	<div class="spag-when" data-field="spag_link_to" data-value="page">
 		<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
 			<select name="spag_page_id">
@@ -470,6 +489,15 @@ add_action(
 		update_post_meta( $post_id, 'spag_url', spag_clean_url( wp_unslash( $_POST['spag_url'] ?? '' ) ) );
 		update_post_meta( $post_id, 'spag_link_to', 'page' === ( $_POST['spag_link_to'] ?? '' ) ? 'page' : 'url' );
 		update_post_meta( $post_id, 'spag_page_id', absint( $_POST['spag_page_id'] ?? 0 ) );
+		if ( 'custom' === ( $_POST['spag_link_mode'] ?? '' ) ) {
+			$rel = spag_clean_rel( array_map( 'sanitize_key', (array) wp_unslash( $_POST['spag_link_rel'] ?? array() ) ) );
+			// Store "dofollow" for an empty rel so the override is not mistaken for "use the default".
+			update_post_meta( $post_id, 'spag_link_rel', $rel ? implode( ' ', $rel ) : 'dofollow' );
+			update_post_meta( $post_id, 'spag_link_new_tab', empty( $_POST['spag_link_new_tab'] ) ? 'no' : 'yes' );
+		} else {
+			delete_post_meta( $post_id, 'spag_link_rel' );
+			delete_post_meta( $post_id, 'spag_link_new_tab' );
+		}
 		$status = sanitize_key( $_POST['spag_status'] ?? 'active' );
 		update_post_meta( $post_id, 'spag_status', in_array( $status, array( 'auto', 'active', 'hidden' ), true ) ? $status : 'active' );
 
@@ -529,7 +557,7 @@ function spag_create_sponsor_page( $sponsor_id ) {
 	}
 	$url = get_post_meta( $sponsor_id, 'spag_url', true );
 	if ( $url ) {
-		$blocks .= '<!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="' . esc_url( $url ) . '" rel="sponsored noopener" target="_blank">' . esc_html__( 'Visit website', 'sponsorship-agent' ) . '</a></div><!-- /wp:button --></div><!-- /wp:buttons -->';
+		$blocks .= '<!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="' . esc_url( $url ) . '"' . spag_link_attrs_tail( $sponsor_id ) . '>' . esc_html__( 'Visit website', 'sponsorship-agent' ) . '</a></div><!-- /wp:button --></div><!-- /wp:buttons -->';
 	}
 	return wp_insert_post(
 		array(
@@ -581,7 +609,7 @@ add_action(
 			$logo = get_the_post_thumbnail( $id, 'medium' );
 			$data = spag_sponsor_data( get_post( $id ) );
 			// Same link as on walls: website or sponsor page, new tab per settings.
-			echo $logo && $data['url'] ? '<a' . spag_link_attrs( $data['url'], $data['internal'] ) . '>' . $logo . '</a>' : $logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core image HTML and escaped attributes.
+			echo $logo && $data['url'] ? '<a' . spag_link_attrs( $data['url'], $data['internal'], $id ) . '>' . $logo . '</a>' : $logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core image HTML and escaped attributes.
 		} elseif ( 'spag_status' === $col ) {
 			$on = spag_is_active( $id );
 			printf(
@@ -887,7 +915,8 @@ add_action(
 				'sanitize_callback' => function ( $in ) {
 					$in = (array) $in;
 					return array(
-						'same_tab'        => empty( $in['same_tab'] ) ? 0 : 1,
+						'link_rel'        => spag_clean_rel( (array) ( $in['link_rel'] ?? array() ) ),
+						'new_tab'         => empty( $in['new_tab'] ) ? 0 : 1,
 						'exclude_expired' => empty( $in['exclude_expired'] ) ? 0 : 1,
 						'show_desc'       => empty( $in['show_desc'] ) ? 0 : 1,
 						'max_logo_kb'     => max( 50, absint( $in['max_logo_kb'] ?? 1024 ) ),
@@ -1019,8 +1048,11 @@ function spag_settings_page() {
 				<?php
 				$check( 'exclude_expired', __( 'Expired sponsors', 'sponsorship-agent' ), __( 'Hide expired sponsors by default (walls can still ask for "past" or "all").', 'sponsorship-agent' ) );
 				$check( 'show_desc', __( 'Descriptions', 'sponsorship-agent' ), __( 'Show descriptions in cards, spotlight and email HTML.', 'sponsorship-agent' ) );
-				$check( 'same_tab', __( 'Links', 'sponsorship-agent' ), __( 'Open sponsor links in the same tab (default: new tab).', 'sponsorship-agent' ) );
 				?>
+				<tr><th><?php esc_html_e( 'Sponsor links', 'sponsorship-agent' ); ?></th><td>
+					<?php spag_link_fields( 'spag_settings[link_rel][]', 'spag_settings[new_tab]', (array) $s['link_rel'], (bool) $s['new_tab'] ); ?>
+					<p class="description"><?php esc_html_e( 'Default rel and tab for links to sponsor websites. Each sponsor can override them. Links to sponsor pages on this site have no rel and open in the same tab.', 'sponsorship-agent' ); ?></p>
+				</td></tr>
 			</table>
 			<h2><?php esc_html_e( 'Sponsor form and imports', 'sponsorship-agent' ); ?></h2>
 			<table class="form-table" role="presentation">
@@ -1096,4 +1128,62 @@ function spag_email_page() {
 	} );
 	</script>
 	<?php
+}
+
+/**
+ * Rel checkboxes plus the new tab box. Dofollow and sponsored/nofollow exclude each other.
+ *
+ * @param string   $rel_name Field name for rel tokens.
+ * @param string   $tab_name Field name for the new tab box.
+ * @param string[] $rel      Selected tokens.
+ * @param bool     $new_tab  Open in a new tab.
+ */
+function spag_link_fields( $rel_name, $tab_name, $rel, $new_tab ) {
+	static $js = false;
+	$rel = spag_clean_rel( $rel );
+	if ( ! array_intersect( array( 'sponsored', 'nofollow' ), $rel ) ) {
+		$rel[] = 'dofollow';
+	}
+	echo '<span class="spag-rel">';
+	foreach ( spag_rel_options() as $token => $label ) {
+		printf(
+			'<label style="margin-right:14px"><input type="checkbox" name="%1$s" value="%2$s" %3$s> <code>%4$s</code></label>',
+			esc_attr( $rel_name ),
+			esc_attr( $token ),
+			checked( in_array( $token, $rel, true ), true, false ),
+			esc_html( $label )
+		);
+	}
+	echo '</span><br><label><input type="checkbox" name="' . esc_attr( $tab_name ) . '" value="1" ' . checked( $new_tab, true, false ) . '> ' . esc_html__( 'Open in a new tab', 'sponsorship-agent' ) . '</label>';
+	if ( ! $js ) {
+		$js = true;
+		?>
+		<script>
+		document.addEventListener( 'change', function ( e ) {
+			var box = e.target.closest( '.spag-rel' );
+			if ( ! box || ! e.target.checked ) {
+				return;
+			}
+			var off = 'dofollow' === e.target.value ? [ 'sponsored', 'nofollow' ] : ( [ 'sponsored', 'nofollow' ].indexOf( e.target.value ) > -1 ? [ 'dofollow' ] : [] );
+			off.forEach( function ( v ) {
+				var o = box.querySelector( 'input[value="' + v + '"]' );
+				if ( o ) {
+					o.checked = false;
+				}
+			} );
+		} );
+		</script>
+		<?php
+	}
+}
+
+/**
+ * Short text for link settings, e.g. "sponsored nofollow noopener, new tab".
+ *
+ * @param array $link From spag_link_settings().
+ * @return string
+ */
+function spag_link_summary( $link ) {
+	$rel = preg_match( '/\b(sponsored|nofollow)\b/', $link['rel'] ) ? $link['rel'] : trim( 'dofollow ' . $link['rel'] );
+	return $rel . ', ' . ( $link['new_tab'] ? __( 'new tab', 'sponsorship-agent' ) : __( 'same tab', 'sponsorship-agent' ) );
 }

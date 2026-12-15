@@ -176,6 +176,37 @@ function spag_register_content() {
 		);
 	}
 
+	// Own link settings; empty = site default. Rel is space-separated tokens or "dofollow".
+	register_post_meta(
+		'spag_sponsor',
+		'spag_link_rel',
+		array(
+			'type'              => 'string',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => function ( $v ) {
+				$rel = spag_clean_rel( $v );
+				return '' === trim( (string) $v ) ? '' : ( $rel ? implode( ' ', $rel ) : 'dofollow' );
+			},
+			'auth_callback'     => $auth,
+		)
+	);
+	register_post_meta(
+		'spag_sponsor',
+		'spag_link_new_tab',
+		array(
+			'type'          => 'string',
+			'single'        => true,
+			'auth_callback' => $auth,
+			'show_in_rest'  => array(
+				'schema' => array(
+					'type' => 'string',
+					'enum' => array( '', 'yes', 'no' ),
+				),
+			),
+		)
+	);
+
 	foreach ( array( 'spag_rank', 'spag_logo_width', 'spag_spots' ) as $key ) {
 		register_term_meta(
 			'spag_tier',

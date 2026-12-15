@@ -30,8 +30,8 @@
 				'core/post-template',
 				{ layout: { type: 'grid', columnCount: 3 } },
 				[
-					[ 'core/post-featured-image', { isLink: true, linkTarget: '_blank' } ],
-					[ 'core/post-title', { level: 3, isLink: true, linkTarget: '_blank' } ],
+					[ 'core/post-featured-image', { isLink: true } ],
+					[ 'core/post-title', { level: 3, isLink: true } ],
 					[ 'core/post-excerpt' ],
 				],
 			],

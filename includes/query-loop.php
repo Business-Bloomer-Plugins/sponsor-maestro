@@ -76,6 +76,49 @@ function spag_sponsor_permalink( $link, $post ) {
 	return $url ? $url : $link;
 }
 
+add_filter( 'render_block_core/post-title', 'spag_sponsor_block_link', 10, 3 );
+add_filter( 'render_block_core/post-featured-image', 'spag_sponsor_block_link', 10, 3 );
+
+/**
+ * Sponsor links in Title and Featured Image blocks get the sponsor's link settings
+ * (rel and new tab). A rel typed in the block itself wins.
+ *
+ * @param string   $content  Block HTML.
+ * @param array    $block    Parsed block.
+ * @param WP_Block $instance Block instance.
+ * @return string
+ */
+function spag_sponsor_block_link( $content, $block, $instance ) {
+	$post_id = (int) ( $instance->context['postId'] ?? 0 );
+	if ( ! $post_id || 'spag_sponsor' !== get_post_type( $post_id ) || false === strpos( $content, '<a' ) ) {
+		return $content;
+	}
+	list( , $internal ) = spag_sponsor_link( $post_id );
+	if ( $internal ) {
+		return $content;
+	}
+	$link = spag_link_settings( $post_id );
+	$tags = new WP_HTML_Tag_Processor( $content );
+	if ( ! $tags->next_tag( 'a' ) ) {
+		return $content;
+	}
+	if ( '' === trim( (string) ( $block['attrs']['rel'] ?? '' ) ) ) {
+		if ( '' !== $link['rel'] ) {
+			$tags->set_attribute( 'rel', $link['rel'] );
+		} else {
+			$tags->remove_attribute( 'rel' );
+		}
+	}
+	if ( '_blank' !== ( $block['attrs']['linkTarget'] ?? '' ) ) {
+		if ( $link['new_tab'] ) {
+			$tags->set_attribute( 'target', '_blank' );
+		} else {
+			$tags->remove_attribute( 'target' );
+		}
+	}
+	return $tags->get_updated_html();
+}
+
 add_filter( 'post_class', 'spag_sponsor_post_class', 10, 3 );
 
 /**

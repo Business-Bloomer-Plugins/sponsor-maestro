@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  */
 function spag_default_settings() {
 	return array(
-		'same_tab'        => 0,
+		'link_rel'        => array( 'sponsored', 'nofollow', 'noopener', 'noreferrer' ),
+		'new_tab'         => 1,
 		'exclude_expired' => 1,
 		'template'        => 'grid',
 		'sort'            => 'tier',
@@ -111,4 +112,59 @@ function spag_max_logo_bytes() {
 function spag_max_logo_label() {
 	$kb = (int) ( spag_max_logo_bytes() / KB_IN_BYTES );
 	return 0 === $kb % 1024 ? ( $kb / 1024 ) . ' MB' : $kb . ' KB';
+}
+
+/**
+ * Link rel options. "dofollow" means neither sponsored nor nofollow.
+ *
+ * @return array token => label
+ */
+function spag_rel_options() {
+	return array(
+		'dofollow'   => 'dofollow',
+		'sponsored'  => 'sponsored',
+		'nofollow'   => 'nofollow',
+		'noopener'   => 'noopener',
+		'noreferrer' => 'noreferrer',
+	);
+}
+
+/**
+ * Clean rel tokens. Dofollow wins over sponsored and nofollow; "dofollow" itself is dropped.
+ *
+ * @param array|string $tokens Tokens, array or space separated.
+ * @return string[]
+ */
+function spag_clean_rel( $tokens ) {
+	$tokens = is_array( $tokens ) ? $tokens : preg_split( '/\s+/', (string) $tokens );
+	$tokens = array_values( array_intersect( array_keys( spag_rel_options() ), array_map( 'sanitize_key', $tokens ) ) );
+	if ( in_array( 'dofollow', $tokens, true ) ) {
+		$tokens = array_diff( $tokens, array( 'sponsored', 'nofollow' ) );
+	}
+	return array_values( array_diff( $tokens, array( 'dofollow' ) ) );
+}
+
+/**
+ * Link rel and tab for a sponsor: its own override, else the site default.
+ *
+ * @param int $post_id Sponsor ID, 0 = site default.
+ * @return array { rel: string, new_tab: bool }
+ */
+function spag_link_settings( $post_id = 0 ) {
+	$rel     = spag_clean_rel( (array) spag_setting( 'link_rel' ) );
+	$new_tab = (bool) spag_setting( 'new_tab' );
+	if ( $post_id ) {
+		$own = (string) get_post_meta( $post_id, 'spag_link_rel', true );
+		if ( '' !== $own ) {
+			$rel = spag_clean_rel( $own );
+		}
+		$tab = (string) get_post_meta( $post_id, 'spag_link_new_tab', true );
+		if ( '' !== $tab ) {
+			$new_tab = 'yes' === $tab;
+		}
+	}
+	return array(
+		'rel'     => implode( ' ', $rel ),
+		'new_tab' => $new_tab,
+	);
 }

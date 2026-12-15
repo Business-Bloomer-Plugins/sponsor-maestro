@@ -192,21 +192,30 @@ function spag_sponsor_link( $post_id ) {
 }
 
 /**
- * Link attributes for a sponsor URL. Pages on this site open in the same tab.
+ * Target and rel attributes for a sponsor website link, with a leading space.
  *
- * @param string $url      URL.
- * @param bool   $internal Links to a page on this site.
+ * @param int $sponsor_id Sponsor.
  * @return string
  */
-function spag_link_attrs( $url, $internal = false ) {
+function spag_link_attrs_tail( $sponsor_id = 0 ) {
+	$link = spag_link_settings( $sponsor_id );
+	return ( $link['new_tab'] ? ' target="_blank"' : '' ) . ( '' !== $link['rel'] ? ' rel="' . esc_attr( $link['rel'] ) . '"' : '' );
+}
+
+/**
+ * Link attributes for a sponsor URL. Pages on this site open in the same tab with no rel.
+ *
+ * @param string $url        URL.
+ * @param bool   $internal   Links to a page on this site.
+ * @param int    $sponsor_id Sponsor, for its own link settings.
+ * @return string
+ */
+function spag_link_attrs( $url, $internal = false, $sponsor_id = 0 ) {
 	$attrs = ' href="' . esc_url( $url ) . '"';
 	if ( $internal ) {
 		return $attrs;
 	}
-	if ( ! spag_setting( 'same_tab' ) ) {
-		$attrs .= ' target="_blank"';
-	}
-	return $attrs . ' rel="sponsored noopener"';
+	return $attrs . spag_link_attrs_tail( $sponsor_id );
 }
 
 /**
@@ -316,7 +325,7 @@ function spag_desc_html( $desc ) {
  * @return string
  */
 function spag_render_item( $s, $args ) {
-	$link  = $s['url'] ? spag_link_attrs( $s['url'], $s['internal'] ) : '';
+	$link  = $s['url'] ? spag_link_attrs( $s['url'], $s['internal'], $s['id'] ) : '';
 	$open  = $link ? '<a' . $link . '>' : '';
 	$close = $link ? '</a>' : '';
 	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] ) . ' spag-shape--' . sanitize_html_class( $s['logo_shape'] );
