@@ -43,10 +43,12 @@ function spag_ability_sponsor( $id ) {
 		'start'     => (string) get_post_meta( $post->ID, 'spag_start', true ),
 		'end'       => (string) get_post_meta( $post->ID, 'spag_end', true ),
 		'ref'       => (string) get_post_meta( $post->ID, 'spag_ref', true ),
+		'link_rel'  => (string) get_post_meta( $post->ID, 'spag_link_rel', true ),
+		'link_new_tab' => (string) get_post_meta( $post->ID, 'spag_link_new_tab', true ),
 		'logo_id'   => (int) get_post_thumbnail_id( $post ),
 		'logo_url'  => (string) get_the_post_thumbnail_url( $post, 'full' ),
 		'edit_link' => admin_url( 'post.php?post=' . $post->ID . '&action=edit' ),
-		'form_url'  => spag_form_url( $post->ID ),
+		'form_url'  => get_post_meta( $post->ID, 'spag_key', true ) ? spag_form_url( $post->ID ) : '',
 		'pending'   => spag_get_pending( $post->ID ),
 	);
 }
@@ -59,11 +61,15 @@ function spag_register_abilities() {
 	$can_edit = function () {
 		return current_user_can( 'edit_posts' );
 	};
+	// Explicit hints: MCP clients treat a missing "destructive" as true.
 	$meta     = function ( $readonly, $extra = array() ) {
+		$base = $readonly
+			? array( 'readonly' => true, 'destructive' => false, 'idempotent' => true )
+			: array( 'readonly' => false, 'destructive' => false, 'idempotent' => false );
 		return array(
 			'show_in_rest' => true,
 			'mcp'          => array( 'public' => true ),
-			'annotations'  => array_merge( array( 'readonly' => $readonly ), $extra ),
+			'annotations'  => array_merge( $base, $extra ),
 		);
 	};
 	$tier = array(
@@ -157,6 +163,12 @@ function spag_register_abilities() {
 								'start'    => array( 'type' => 'string', 'description' => 'First day, YYYY-MM-DD. Empty = already running.' ),
 								'end'      => array( 'type' => 'string', 'description' => 'Last day, YYYY-MM-DD. Empty = no end date.' ),
 								'ref'      => array( 'type' => 'string', 'description' => 'External reference of the latest order or subscription, e.g. woo:1234.' ),
+								'link_rel' => array( 'type' => 'string', 'description' => 'Own link rel, space separated from: dofollow sponsored nofollow noopener noreferrer. Empty = site default.' ),
+								'link_new_tab' => array(
+									'type'        => 'string',
+									'enum'        => array( '', 'yes', 'no' ),
+									'description' => 'Own new tab choice. Empty = site default.',
+								),
 								'logo_id'  => array( 'type' => 'integer' ),
 								'logo_url' => array( 'type' => 'string' ),
 								'post_status' => array(
@@ -271,6 +283,190 @@ function spag_register_abilities() {
 			'meta'                => $meta( true ),
 		)
 	);
+
+	$can_manage = function () {
+		return current_user_can( 'manage_categories' );
+	};
+
+	wp_register_ability(
+		'sponsorship-agent/list-tiers',
+		array(
+			'label'               => __( 'List tiers', 'sponsorship-agent' ),
+			'description'         => __( 'List sponsorship tiers with rank, logo width, spots per period, period and sponsor count.', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function () {
+				$out = array();
+				foreach ( spag_get_tiers() as $t ) {
+					$term       = get_term( $t['id'], 'spag_tier' );
+					$t['count'] = $term && ! is_wp_error( $term ) ? (int) $term->count : 0;
+					$out[]      = $t;
+				}
+				return array( 'tiers' => $out );
+			},
+			'permission_callback' => $can_edit,
+			'meta'                => $meta( true ),
+		)
+	);
+
+	wp_register_ability(
+		'sponsorship-agent/save-tiers',
+		array(
+			'label'               => __( 'Save tiers', 'sponsorship-agent' ),
+			'description'         => __( 'Create or update tiers, matched by slug. Only fields sent change. Higher rank shows first.', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'tiers' => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'slug'       => array( 'type' => 'string' ),
+								'name'       => array( 'type' => 'string' ),
+								'rank'       => array( 'type' => 'integer', 'description' => 'Higher shows first.' ),
+								'logo_width' => array( 'type' => 'integer', 'description' => 'Logo width in px on walls, 0 = full width.' ),
+								'spots'      => array( 'type' => 'integer', 'description' => 'Sponsors per period, 0 = unlimited.' ),
+								'period'     => array(
+									'type' => 'string',
+									'enum' => array( 'month', 'year' ),
+								),
+								'logo_shape' => array(
+									'type' => 'string',
+									'enum' => array_keys( spag_logo_shapes() ),
+								),
+							),
+						),
+					),
+				),
+				'required'             => array( 'tiers' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$out = array();
+				foreach ( $input['tiers'] as $t ) {
+					$id    = spag_save_tier( $t );
+					$out[] = is_wp_error( $id )
+						? array(
+							'slug'  => $t['slug'] ?? ( $t['name'] ?? '' ),
+							'error' => $id->get_error_message(),
+						)
+						: spag_tier_data( $id );
+				}
+				return array( 'saved' => $out );
+			},
+			'permission_callback' => $can_manage,
+			'meta'                => $meta( false, array( 'idempotent' => true ) ),
+		)
+	);
+
+	wp_register_ability(
+		'sponsorship-agent/delete-tier',
+		array(
+			'label'               => __( 'Delete tier', 'sponsorship-agent' ),
+			'description'         => __( 'Delete a tier. Refused while sponsors use it, unless move_to names a tier to move them to.', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'slug'    => array( 'type' => 'string' ),
+					'move_to' => array( 'type' => 'string', 'description' => 'Tier slug that takes its sponsors.' ),
+				),
+				'required'             => array( 'slug' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$term = get_term_by( 'slug', sanitize_title( $input['slug'] ), 'spag_tier' );
+				if ( ! $term ) {
+					return new WP_Error( 'spag_bad_tier', 'Tier not found.' );
+				}
+				$ids = get_objects_in_term( $term->term_id, 'spag_tier' );
+				if ( $ids && ! is_wp_error( $ids ) ) {
+					$to = empty( $input['move_to'] ) ? null : get_term_by( 'slug', sanitize_title( $input['move_to'] ), 'spag_tier' );
+					if ( ! $to || $to->term_id === $term->term_id ) {
+						return new WP_Error( 'spag_tier_in_use', sprintf( '%d sponsors use this tier. Send move_to to move them first.', count( $ids ) ) );
+					}
+					foreach ( $ids as $sid ) {
+						wp_set_object_terms( (int) $sid, (int) $to->term_id, 'spag_tier' );
+					}
+				}
+				$r = wp_delete_term( $term->term_id, 'spag_tier' );
+				return is_wp_error( $r ) ? $r : array(
+					'deleted' => $term->slug,
+					'moved'   => is_array( $ids ) ? count( $ids ) : 0,
+				);
+			},
+			'permission_callback' => $can_manage,
+			'meta'                => $meta( false, array( 'destructive' => true ) ),
+		)
+	);
+
+	wp_register_ability(
+		'sponsorship-agent/get-settings',
+		array(
+			'label'               => __( 'Get settings', 'sponsorship-agent' ),
+			'description'         => __( 'Read the plugin settings: default link rel and new tab, wall defaults, description word limit, max logo size.', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function () {
+				return array( 'settings' => spag_setting() );
+			},
+			'permission_callback' => $can_edit,
+			'meta'                => $meta( true ),
+		)
+	);
+
+	wp_register_ability(
+		'sponsorship-agent/update-settings',
+		array(
+			'label'               => __( 'Update settings', 'sponsorship-agent' ),
+			'description'         => __( 'Change plugin settings. Only keys sent change. link_rel: array of dofollow, sponsored, nofollow, noopener, noreferrer (dofollow drops sponsored and nofollow).', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'link_rel'        => array(
+						'type'  => 'array',
+						'items' => array(
+							'type' => 'string',
+							'enum' => array_keys( spag_rel_options() ),
+						),
+					),
+					'new_tab'         => array( 'type' => 'boolean' ),
+					'exclude_expired' => array( 'type' => 'boolean' ),
+					'show_desc'       => array( 'type' => 'boolean' ),
+					'word_limit'      => array( 'type' => 'integer', 'description' => '0 = no limit.' ),
+					'max_logo_kb'     => array( 'type' => 'integer' ),
+					'template'        => array(
+						'type' => 'string',
+						'enum' => array_keys( spag_templates() ),
+					),
+					'sort'            => array(
+						'type' => 'string',
+						'enum' => array( 'tier', 'manual', 'name', 'random', 'newest' ),
+					),
+				),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				update_option( 'spag_settings', spag_sanitize_settings( array_merge( spag_setting(), (array) $input ) ) );
+				return array( 'settings' => spag_setting() );
+			},
+			'permission_callback' => function () {
+				return current_user_can( 'manage_options' );
+			},
+			'meta'                => $meta( false, array( 'idempotent' => true ) ),
+		)
+	);
 }
 
 /**
@@ -368,6 +564,12 @@ function spag_ability_save_sponsors( $input ) {
 			}
 		} elseif ( isset( $s['ref'] ) ) {
 			update_post_meta( $id, 'spag_ref', sanitize_text_field( $s['ref'] ) );
+		}
+		if ( isset( $s['link_rel'] ) ) {
+			update_post_meta( $id, 'spag_link_rel', $s['link_rel'] );
+		}
+		if ( isset( $s['link_new_tab'] ) ) {
+			update_post_meta( $id, 'spag_link_new_tab', in_array( $s['link_new_tab'], array( 'yes', 'no' ), true ) ? $s['link_new_tab'] : '' );
 		}
 		if ( ! empty( $s['logo_id'] ) ) {
 			set_post_thumbnail( $id, (int) $s['logo_id'] );

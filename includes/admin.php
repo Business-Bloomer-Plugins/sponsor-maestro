@@ -914,18 +914,12 @@ add_action(
 				'type'              => 'object',
 				'sanitize_callback' => function ( $in ) {
 					$in = (array) $in;
-					return array(
-						'link_rel'        => spag_clean_rel( (array) ( $in['link_rel'] ?? array() ) ),
-						'new_tab'         => empty( $in['new_tab'] ) ? 0 : 1,
-						'exclude_expired' => empty( $in['exclude_expired'] ) ? 0 : 1,
-						'show_desc'       => empty( $in['show_desc'] ) ? 0 : 1,
-						'max_logo_kb'     => max( 50, absint( $in['max_logo_kb'] ?? 1024 ) ),
-						'word_limit'      => absint( $in['word_limit'] ?? 0 ),
-						'page'            => absint( $in['page'] ?? spag_setting( 'page' ) ),
-						'slug'            => sanitize_title( $in['slug'] ?? spag_setting( 'slug' ) ) ?: 'sponsors',
-						'template'        => array_key_exists( $in['template'] ?? '', spag_templates() ) ? $in['template'] : 'grid',
-						'sort'            => in_array( $in['sort'] ?? '', array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $in['sort'] : 'tier',
-					);
+					// Unticked boxes are not sent by the form: they mean off / none.
+					foreach ( array( 'new_tab', 'exclude_expired', 'show_desc' ) as $k ) {
+						$in[ $k ] = empty( $in[ $k ] ) ? 0 : 1;
+					}
+					$in['link_rel'] = (array) ( $in['link_rel'] ?? array() );
+					return spag_sanitize_settings( $in );
 				},
 			)
 		);

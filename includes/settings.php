@@ -168,3 +168,31 @@ function spag_link_settings( $post_id = 0 ) {
 		'new_tab' => $new_tab,
 	);
 }
+
+/**
+ * Clean settings. Keys left out keep their current value, so partial updates work.
+ *
+ * @param array $in Raw settings.
+ * @return array
+ */
+function spag_sanitize_settings( $in ) {
+	$in  = (array) $in;
+	$cur = spag_setting();
+	$get = function ( $k ) use ( $in, $cur ) {
+		return array_key_exists( $k, $in ) ? $in[ $k ] : $cur[ $k ];
+	};
+	$template = (string) $get( 'template' );
+	$sort     = (string) $get( 'sort' );
+	return array(
+		'link_rel'        => spag_clean_rel( (array) $get( 'link_rel' ) ),
+		'new_tab'         => empty( $get( 'new_tab' ) ) ? 0 : 1,
+		'exclude_expired' => empty( $get( 'exclude_expired' ) ) ? 0 : 1,
+		'show_desc'       => empty( $get( 'show_desc' ) ) ? 0 : 1,
+		'max_logo_kb'     => max( 50, absint( $get( 'max_logo_kb' ) ) ),
+		'word_limit'      => absint( $get( 'word_limit' ) ),
+		'page'            => absint( $get( 'page' ) ),
+		'slug'            => sanitize_title( (string) $get( 'slug' ) ) ? sanitize_title( (string) $get( 'slug' ) ) : 'sponsors',
+		'template'        => array_key_exists( $template, spag_templates() ) ? $template : 'grid',
+		'sort'            => in_array( $sort, array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $sort : 'tier',
+	);
+}

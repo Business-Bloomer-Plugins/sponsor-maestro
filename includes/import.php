@@ -86,30 +86,10 @@ function spag_import( $data ) {
 	$errors = array();
 	$tiers  = 0;
 	foreach ( (array) ( $data['tiers'] ?? array() ) as $t ) {
-		$slug = sanitize_title( $t['slug'] ?? ( $t['name'] ?? '' ) );
-		if ( '' === $slug ) {
+		$id = spag_save_tier( (array) $t );
+		if ( is_wp_error( $id ) ) {
+			$errors[] = ( $t['slug'] ?? ( $t['name'] ?? '?' ) ) . ': ' . $id->get_error_message();
 			continue;
-		}
-		$term = get_term_by( 'slug', $slug, 'spag_tier' );
-		$id   = $term ? $term->term_id : 0;
-		if ( ! $id ) {
-			$new = wp_insert_term( sanitize_text_field( $t['name'] ?? $slug ), 'spag_tier', array( 'slug' => $slug ) );
-			if ( is_wp_error( $new ) ) {
-				$errors[] = $slug . ': ' . $new->get_error_message();
-				continue;
-			}
-			$id = $new['term_id'];
-		}
-		foreach ( array( 'rank', 'logo_width', 'spots' ) as $k ) {
-			if ( isset( $t[ $k ] ) ) {
-				update_term_meta( $id, 'spag_' . $k, absint( $t[ $k ] ) );
-			}
-		}
-		if ( isset( $t['period'] ) ) {
-			update_term_meta( $id, 'spag_period', 'year' === $t['period'] ? 'year' : 'month' );
-		}
-		if ( isset( $t['logo_shape'] ) ) {
-			update_term_meta( $id, 'spag_logo_shape', sanitize_key( $t['logo_shape'] ) );
 		}
 		++$tiers;
 	}

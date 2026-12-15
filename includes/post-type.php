@@ -349,3 +349,41 @@ add_action(
 	},
 	99
 );
+
+/**
+ * Create or update a tier.
+ *
+ * @param array $t slug or name, plus optional name, rank, logo_width, spots, period (month|year), logo_shape.
+ * @return int|WP_Error Term ID.
+ */
+function spag_save_tier( $t ) {
+	$slug = sanitize_title( $t['slug'] ?? ( $t['name'] ?? '' ) );
+	if ( '' === $slug ) {
+		return new WP_Error( 'spag_bad_tier', 'A tier needs a slug or a name.' );
+	}
+	$term = get_term_by( 'slug', $slug, 'spag_tier' );
+	if ( $term ) {
+		$id = $term->term_id;
+		if ( ! empty( $t['name'] ) && $t['name'] !== $term->name ) {
+			wp_update_term( $id, 'spag_tier', array( 'name' => sanitize_text_field( $t['name'] ) ) );
+		}
+	} else {
+		$new = wp_insert_term( sanitize_text_field( $t['name'] ?? $slug ), 'spag_tier', array( 'slug' => $slug ) );
+		if ( is_wp_error( $new ) ) {
+			return $new;
+		}
+		$id = $new['term_id'];
+	}
+	foreach ( array( 'rank', 'logo_width', 'spots' ) as $k ) {
+		if ( isset( $t[ $k ] ) ) {
+			update_term_meta( $id, 'spag_' . $k, absint( $t[ $k ] ) );
+		}
+	}
+	if ( isset( $t['period'] ) ) {
+		update_term_meta( $id, 'spag_period', 'year' === $t['period'] ? 'year' : 'month' );
+	}
+	if ( isset( $t['logo_shape'] ) && array_key_exists( $t['logo_shape'], spag_logo_shapes() ) ) {
+		update_term_meta( $id, 'spag_logo_shape', $t['logo_shape'] );
+	}
+	return (int) $id;
+}
