@@ -93,7 +93,11 @@ function spag_sponsor_block_link( $content, $block, $instance ) {
 	if ( ! $post_id || 'spag_sponsor' !== get_post_type( $post_id ) || false === strpos( $content, '<a' ) ) {
 		return $content;
 	}
-	list( , $internal ) = spag_sponsor_link( $post_id );
+	list( $url, $internal ) = spag_sponsor_link( $post_id );
+	if ( '' === (string) $url ) {
+		// No website: show the logo or name without a link.
+		return preg_replace( '#<a\b[^>]*>(.*?)</a>#is', '$1', $content );
+	}
 	if ( $internal ) {
 		return $content;
 	}
