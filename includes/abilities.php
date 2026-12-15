@@ -407,6 +407,71 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
+		'sponsorship-agent/delete-sponsor',
+		array(
+			'label'               => __( 'Delete sponsor', 'sponsorship-agent' ),
+			'description'         => __( 'Delete a sponsor, for example after a refund. Moves it to the trash unless force is true. delete_logo also deletes its logo from the media library when no other post uses it. To only stop showing a sponsor, save it with status hidden instead.', 'sponsorship-agent' ),
+			'category'            => 'sponsorship-agent',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'id'          => array( 'type' => 'integer' ),
+					'force'       => array(
+						'type'        => 'boolean',
+						'description' => 'true = delete permanently; false (default) = move to the trash.',
+					),
+					'delete_logo' => array(
+						'type'        => 'boolean',
+						'description' => 'Also delete the logo image, if no other post uses it. Default false.',
+					),
+				),
+				'required'             => array( 'id' ),
+				'additionalProperties' => false,
+			),
+			'execute_callback'    => function ( $input ) {
+				$id   = (int) $input['id'];
+				$post = get_post( $id );
+				if ( ! $post || 'spag_sponsor' !== $post->post_type ) {
+					return new WP_Error( 'spag_not_found', 'Sponsor not found.' );
+				}
+				if ( ! current_user_can( 'delete_post', $id ) ) {
+					return new WP_Error( 'spag_forbidden', 'You cannot delete this sponsor.' );
+				}
+				$logo     = (int) get_post_thumbnail_id( $id );
+				$logo_del = false;
+				$force    = ! empty( $input['force'] );
+				$r        = $force ? wp_delete_post( $id, true ) : wp_trash_post( $id );
+				if ( ! $r ) {
+					return new WP_Error( 'spag_delete_failed', 'The sponsor could not be deleted.' );
+				}
+				if ( $logo && ! empty( $input['delete_logo'] ) && current_user_can( 'delete_post', $logo ) ) {
+					$others = get_posts(
+						array(
+							'post_type'      => 'any',
+							'post_status'    => 'any',
+							'fields'         => 'ids',
+							'posts_per_page' => 1,
+							'post__not_in'   => array( $id ),
+							'meta_key'       => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-off lookup on delete.
+							'meta_value'     => $logo, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-off lookup on delete.
+						)
+					);
+					if ( ! $others ) {
+						$logo_del = (bool) wp_delete_attachment( $logo, true );
+					}
+				}
+				return array(
+					'deleted'      => $post->post_title,
+					'trashed'      => ! $force,
+					'logo_deleted' => $logo_del,
+				);
+			},
+			'permission_callback' => $can_edit,
+			'meta'                => $meta( false, array( 'destructive' => true ) ),
+		)
+	);
+
+	wp_register_ability(
 		'sponsorship-agent/get-settings',
 		array(
 			'label'               => __( 'Get settings', 'sponsorship-agent' ),

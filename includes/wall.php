@@ -313,8 +313,42 @@ function spag_css_width( $width ) {
  * @param string $desc Raw post content.
  * @return string
  */
-function spag_desc_html( $desc ) {
-	return wp_kses_post( has_blocks( $desc ) ? do_blocks( $desc ) : wpautop( $desc ) );
+function spag_desc_html( $desc, $sponsor_id = 0 ) {
+	return spag_desc_links( wp_kses_post( has_blocks( $desc ) ? do_blocks( $desc ) : wpautop( $desc ) ), $sponsor_id );
+}
+
+/**
+ * Give every external link in a description the sponsor's link settings (rel and new tab).
+ * Links to this site are left alone.
+ *
+ * @param string $html       Description HTML.
+ * @param int    $sponsor_id Sponsor ID, for its own link settings.
+ * @return string
+ */
+function spag_desc_links( $html, $sponsor_id = 0 ) {
+	if ( false === strpos( $html, '<a' ) ) {
+		return $html;
+	}
+	$link = spag_link_settings( $sponsor_id );
+	$home = wp_parse_url( home_url(), PHP_URL_HOST );
+	$tags = new WP_HTML_Tag_Processor( $html );
+	while ( $tags->next_tag( 'a' ) ) {
+		$host = wp_parse_url( (string) $tags->get_attribute( 'href' ), PHP_URL_HOST );
+		if ( ! $host || $host === $home ) {
+			continue;
+		}
+		if ( '' !== $link['rel'] ) {
+			$tags->set_attribute( 'rel', $link['rel'] );
+		} else {
+			$tags->remove_attribute( 'rel' );
+		}
+		if ( $link['new_tab'] ) {
+			$tags->set_attribute( 'target', '_blank' );
+		} else {
+			$tags->remove_attribute( 'target' );
+		}
+	}
+	return $tags->get_updated_html();
 }
 
 /**
@@ -341,7 +375,7 @@ function spag_render_item( $s, $args ) {
 			$html  = '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . spag_css_width( $width ) . '">';
 			$html .= '<div class="spag-item__logo">' . $open . spag_logo_html( $s, $width, $spot ? .5 : .4 ) . $close . '</div>';
 			if ( $args['show_desc'] && trim( $s['desc'] ) ) {
-				$html .= '<div class="spag-item__body">' . spag_desc_html( $s['desc'] ) . '</div>';
+				$html .= '<div class="spag-item__body">' . spag_desc_html( $s['desc'], $s['id'] ) . '</div>';
 			}
 			return $html . '</div>';
 

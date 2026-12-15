@@ -119,6 +119,24 @@ function spag_sponsor_block_link( $content, $block, $instance ) {
 	return $tags->get_updated_html();
 }
 
+add_filter( 'render_block_core/post-content', 'spag_sponsor_content_links', 10, 3 );
+
+/**
+ * Sponsor descriptions shown with the Content block: links in them follow the link settings.
+ *
+ * @param string   $content  Block HTML.
+ * @param array    $block    Parsed block.
+ * @param WP_Block $instance Block instance.
+ * @return string
+ */
+function spag_sponsor_content_links( $content, $block, $instance ) {
+	$post_id = (int) ( $instance->context['postId'] ?? 0 );
+	if ( ! $post_id || 'spag_sponsor' !== get_post_type( $post_id ) ) {
+		return $content;
+	}
+	return spag_desc_links( $content, $post_id );
+}
+
 add_filter( 'post_class', 'spag_sponsor_post_class', 10, 3 );
 
 /**

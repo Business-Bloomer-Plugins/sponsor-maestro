@@ -32,7 +32,7 @@
 				[
 					[ 'core/post-featured-image', { isLink: true } ],
 					[ 'core/post-title', { level: 3, isLink: true } ],
-					[ 'core/post-excerpt' ],
+					[ 'core/post-content' ],
 				],
 			],
 		],
