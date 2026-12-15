@@ -58,6 +58,35 @@ function spag_query_loop_vars( $query, $block ) {
 	return $query;
 }
 
+add_filter( 'rest_spag_sponsor_query', 'spag_rest_query_loop_vars', 10, 2 );
+
+/**
+ * The editor preview of a Sponsors Query Loop sends its status, tier and order
+ * settings to the REST API. Show the same sponsors the published page shows.
+ *
+ * @param array           $args    WP_Query args.
+ * @param WP_REST_Request $request Request.
+ * @return array
+ */
+function spag_rest_query_loop_vars( $args, $request ) {
+	if ( null === $request->get_param( 'spagStatus' ) && null === $request->get_param( 'spagTier' ) ) {
+		return $args;
+	}
+	$sponsors = spag_get_wall_sponsors(
+		array(
+			'status' => sanitize_key( (string) ( $request->get_param( 'spagStatus' ) ?? 'current' ) ),
+			'tier'   => sanitize_key( (string) ( $request->get_param( 'spagTier' ) ?? '' ) ),
+			'sort'   => sanitize_key( (string) ( $request->get_param( 'spagSort' ) ?? 'tier' ) ),
+		)
+	);
+	$ids                = wp_list_pluck( $sponsors, 'id' );
+	$args['post__in']   = $ids ? $ids : array( 0 );
+	$args['orderby']    = 'post__in';
+	$args['post_status'] = 'publish';
+	unset( $args['order'] );
+	return $args;
+}
+
 add_filter( 'post_type_link', 'spag_sponsor_permalink', 10, 2 );
 
 /**

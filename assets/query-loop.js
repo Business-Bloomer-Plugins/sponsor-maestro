@@ -108,11 +108,48 @@
 					el(
 						'p',
 						{ className: 'components-base-control__help' },
-						__( 'The editor preview lists every sponsor. The published page shows only the ones chosen here.', 'sponsorship-agent' )
+						__( 'The editor preview shows the same sponsors as the published page.', 'sponsorship-agent' )
 					)
 				)
 		);
 	}
 
 	wp.hooks.addFilter( 'editor.BlockEdit', 'spag/sponsor-controls', withSponsorControls );
+
+	// Featured Image blocks inside a Sponsors loop: same balanced logo sizes as the published page.
+	var withBalancedLogo = wp.compose.createHigherOrderComponent( function ( BlockEdit ) {
+		return function ( props ) {
+			var ctx = props.context || {};
+			var isSponsor = 'core/post-featured-image' === props.name && 'spag_sponsor' === ctx.postType && ctx.postId;
+			var media = wp.data.useSelect(
+				function ( select ) {
+					if ( ! isSponsor ) {
+						return null;
+					}
+					var core = select( 'core' );
+					var post = core.getEntityRecord( 'postType', 'spag_sponsor', ctx.postId );
+					return post && post.featured_media ? core.getMedia( post.featured_media, { context: 'view' } ) : null;
+				},
+				[ isSponsor, ctx.postId ]
+			);
+			var size = media && media.media_details;
+			if ( ! size || ! size.width || ! size.height ) {
+				return el( BlockEdit, props );
+			}
+			var ratio = size.width / size.height;
+			return el(
+				'div',
+				{
+					className: 'spag-logo-balanced',
+					style: {
+						'--spag-logo-scale': Math.min( 1.5, Math.sqrt( 3 / ratio ) ).toFixed( 3 ),
+						'--spag-logo-ratio': ratio.toFixed( 3 ),
+					},
+				},
+				el( BlockEdit, props )
+			);
+		};
+	}, 'withBalancedLogo' );
+
+	wp.hooks.addFilter( 'editor.BlockEdit', 'spag/balanced-logo', withBalancedLogo );
 } )( window.wp );
