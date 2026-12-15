@@ -201,7 +201,7 @@ function spag_register_abilities() {
 				$ref = $input['ref'] ?? '';
 				$id  = (int) ( $input['sponsor_id'] ?? 0 );
 				$id  = $id ? $id : spag_get_sponsor_by_ref( $ref );
-				if ( ! $id ) {
+				if ( ! $id || 'spag_sponsor' !== get_post_type( $id ) ) {
 					return new WP_Error( 'spag_bad_sponsor', 'Sponsor not found.' );
 				}
 				if ( ! current_user_can( 'edit_post', $id ) ) {
@@ -304,6 +304,13 @@ function spag_ability_save_sponsors( $input ) {
 			if ( isset( $s[ $from ] ) ) {
 				$post[ $to ] = 'description' === $from ? wp_kses_post( $s[ $from ] ) : sanitize_textarea_field( $s[ $from ] );
 			}
+		}
+		if ( $id && 'spag_sponsor' !== get_post_type( $id ) ) {
+			$out[] = array(
+				'name'  => $s['name'] ?? '',
+				'error' => 'No sponsor with this ID.',
+			);
+			continue;
 		}
 		// Same rights as the admin screens: edit this sponsor, publish only if allowed.
 		if ( $id && ! current_user_can( 'edit_post', $id ) ) {

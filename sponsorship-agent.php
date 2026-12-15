@@ -4,7 +4,7 @@
  * Plugin URI:        https://wordpress.org/plugins/sponsorship-agent/
  * Description:       Manage sponsors over time: tiers, start and end dates, limited spots and sponsor history. Show them with a sponsor wall block, shortcode or copy/paste email HTML. Ships with abilities and hooks so AI agents and store plugins can add and renew sponsors.
  * Version:           1.0.0
- * Requires at least: 6.5
+ * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Business Bloomer
  * Author URI:        https://www.businessbloomer.com
@@ -28,7 +28,9 @@ require_once SPAG_DIR . 'includes/dates.php';
 require_once SPAG_DIR . 'includes/wall.php';
 require_once SPAG_DIR . 'includes/query-loop.php';
 require_once SPAG_DIR . 'includes/sponsor-form.php';
-require_once SPAG_DIR . 'includes/abilities.php';
+if ( function_exists( 'wp_register_ability' ) ) {
+	require_once SPAG_DIR . 'includes/abilities.php';
+}
 
 if ( is_admin() ) {
 	require_once SPAG_DIR . 'includes/admin.php';

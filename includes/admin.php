@@ -929,8 +929,8 @@ function spag_permalink_field() {
 		wp_dropdown_pages(
 			array(
 				'name'              => 'spag_base_page',
-				'selected'          => $page, // phpcs:ignore WordPress.WP.PostsPerPage -- not a query arg.
-				'show_option_none'  => __( 'Choose a page', 'sponsorship-agent' ),
+				'selected'          => absint( $page ),
+				'show_option_none'  => esc_html__( 'Choose a page', 'sponsorship-agent' ),
 				'option_none_value' => 0,
 			)
 		);
