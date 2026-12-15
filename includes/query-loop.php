@@ -1,0 +1,125 @@
+<?php
+/**
+ * Native Query Loop support: a "Sponsors" variation of core/query.
+ *
+ * Core drops post types and taxonomies that are not public from Query Loop
+ * queries, so the variation carries its own settings in the query attribute
+ * (spagStatus, spagTier, spagSort) and the plugin builds the query here.
+ *
+ * @package SponsorshipAgent
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+add_action(
+	'enqueue_block_editor_assets',
+	function () {
+		wp_enqueue_script(
+			'spag-query-loop',
+			SPAG_URL . 'assets/query-loop.js',
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-compose', 'wp-data', 'wp-core-data', 'wp-element', 'wp-hooks', 'wp-i18n' ),
+			SPAG_VERSION,
+			true
+		);
+		wp_set_script_translations( 'spag-query-loop', 'sponsorship-agent' );
+	}
+);
+
+add_filter( 'query_loop_block_query_vars', 'spag_query_loop_vars', 10, 2 );
+
+/**
+ * Query vars for a Query Loop that shows sponsors.
+ *
+ * @param array    $query Query vars built by core.
+ * @param WP_Block $block Post Template block.
+ * @return array
+ */
+function spag_query_loop_vars( $query, $block ) {
+	$context = isset( $block->context['query'] ) ? (array) $block->context['query'] : array();
+	if ( empty( $context['postType'] ) || 'spag_sponsor' !== $context['postType'] ) {
+		return $query;
+	}
+
+	$sponsors = spag_get_wall_sponsors(
+		array(
+			'status' => $context['spagStatus'] ?? 'current',
+			'tier'   => $context['spagTier'] ?? '',
+			'sort'   => $context['spagSort'] ?? 'tier',
+		)
+	);
+	$ids      = wp_list_pluck( $sponsors, 'id' );
+
+	$query['post_type']   = 'spag_sponsor';
+	$query['post__in']    = $ids ? $ids : array( 0 );
+	$query['orderby']     = 'post__in';
+	$query['tax_query']   = array(); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Clears core's tax filter; tiers are applied above.
+	$query['post_parent__in'] = array();
+	unset( $query['order'] );
+	return $query;
+}
+
+add_filter( 'post_type_link', 'spag_sponsor_permalink', 10, 2 );
+
+/**
+ * Sponsors have no page of their own, so their link is where they point to.
+ * This makes the Title and Featured Image blocks link to the sponsor.
+ *
+ * @param string  $link Permalink.
+ * @param WP_Post $post Post.
+ * @return string
+ */
+function spag_sponsor_permalink( $link, $post ) {
+	if ( 'spag_sponsor' !== $post->post_type ) {
+		return $link;
+	}
+	list( $url ) = spag_sponsor_link( $post->ID );
+	return $url ? $url : $link;
+}
+
+add_filter( 'post_class', 'spag_sponsor_post_class', 10, 3 );
+
+/**
+ * Tier and state classes on each sponsor in a Query Loop, for styling.
+ *
+ * @param string[] $classes Classes.
+ * @param string[] $css     Extra classes passed in.
+ * @param int      $post_id Post ID.
+ * @return string[]
+ */
+function spag_sponsor_post_class( $classes, $css, $post_id ) {
+	if ( 'spag_sponsor' !== get_post_type( $post_id ) ) {
+		return $classes;
+	}
+	$tiers = wp_get_object_terms( $post_id, 'spag_tier', array( 'fields' => 'slugs' ) );
+	if ( $tiers && ! is_wp_error( $tiers ) ) {
+		foreach ( $tiers as $slug ) {
+			$classes[] = 'spag-tier-' . sanitize_html_class( $slug );
+		}
+	}
+	$classes[] = spag_is_active( $post_id ) ? 'spag-current' : 'spag-past';
+	return $classes;
+}
+
+add_action(
+	'rest_api_init',
+	function () {
+		// Sponsors keep their description in the content. The Excerpt block in the
+		// editor reads the REST excerpt, so expose a trimmed one like the front end shows.
+		register_rest_field(
+			'spag_sponsor',
+			'excerpt',
+			array(
+				'get_callback' => function ( $data ) {
+					$post = get_post( $data['id'] );
+					$text = $post ? wp_trim_excerpt( '', $post ) : '';
+					return array(
+						'raw'       => '',
+						'rendered'  => wpautop( $text ),
+						'protected' => false,
+					);
+				},
+				'schema'       => null,
+			)
+		);
+	}
+);

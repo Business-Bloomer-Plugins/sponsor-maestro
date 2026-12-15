@@ -153,19 +153,13 @@ function spag_sponsor_data( $post, $tier = '' ) {
 	$tdata    = $term ? spag_tier_data( $term ) : array();
 	$dates    = spag_get_dates( $post->ID );
 	$active   = spag_is_active( $post->ID );
-	$url      = (string) get_post_meta( $post->ID, 'spag_url', true );
-	$internal = false;
-	$page_id  = (int) get_post_meta( $post->ID, 'spag_page_id', true );
-	if ( 'page' === get_post_meta( $post->ID, 'spag_link_to', true ) && $page_id && 'publish' === get_post_status( $page_id ) ) {
-		$url      = get_permalink( $page_id );
-		$internal = true;
-	}
+	list( $url, $internal ) = spag_sponsor_link( $post->ID );
 
 	return array(
 		'id'         => $post->ID,
 		'name'       => $post->post_title,
 		'desc'       => $post->post_content,
-		'url'        => apply_filters( 'spag_sponsor_url', $url, $post->ID ),
+		'url'        => $url,
 		'internal'   => $internal,
 		'logo_id'    => (int) get_post_thumbnail_id( $post ),
 		'tier'       => $tier,
@@ -178,6 +172,23 @@ function spag_sponsor_data( $post, $tier = '' ) {
 		'ends'       => $active ? $dates['end'] : '',
 		'since'      => $dates['start'] ? $dates['start'] : get_the_date( 'Y-m-d', $post ),
 	);
+}
+
+/**
+ * Where a sponsor links to: its website, or its sponsor page when chosen and published.
+ *
+ * @param int $post_id Sponsor ID.
+ * @return array { 0: string URL, 1: bool links to a page on this site }
+ */
+function spag_sponsor_link( $post_id ) {
+	$url      = (string) get_post_meta( $post_id, 'spag_url', true );
+	$internal = false;
+	$page_id  = (int) get_post_meta( $post_id, 'spag_page_id', true );
+	if ( 'page' === get_post_meta( $post_id, 'spag_link_to', true ) && $page_id && 'publish' === get_post_status( $page_id ) ) {
+		$url      = get_permalink( $page_id );
+		$internal = true;
+	}
+	return array( apply_filters( 'spag_sponsor_url', $url, $post_id ), $internal );
 }
 
 /**
