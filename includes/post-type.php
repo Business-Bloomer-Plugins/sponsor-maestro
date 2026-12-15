@@ -356,7 +356,7 @@ add_action(
  * @param array $t slug or name, plus optional name, rank, logo_width, spots, period (month|year), logo_shape.
  * @return int|WP_Error Term ID.
  */
-function spag_save_tier( $t ) {
+function spag_upsert_tier( $t ) {
 	$slug = sanitize_title( $t['slug'] ?? ( $t['name'] ?? '' ) );
 	if ( '' === $slug ) {
 		return new WP_Error( 'spag_bad_tier', 'A tier needs a slug or a name.' );

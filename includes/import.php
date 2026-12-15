@@ -86,7 +86,7 @@ function spag_import( $data ) {
 	$errors = array();
 	$tiers  = 0;
 	foreach ( (array) ( $data['tiers'] ?? array() ) as $t ) {
-		$id = spag_save_tier( (array) $t );
+		$id = spag_upsert_tier( (array) $t );
 		if ( is_wp_error( $id ) ) {
 			$errors[] = ( $t['slug'] ?? ( $t['name'] ?? '?' ) ) . ': ' . $id->get_error_message();
 			continue;

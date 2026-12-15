@@ -350,7 +350,7 @@ function spag_register_abilities() {
 			'execute_callback'    => function ( $input ) {
 				$out = array();
 				foreach ( $input['tiers'] as $t ) {
-					$id    = spag_save_tier( $t );
+					$id    = spag_upsert_tier( $t );
 					$out[] = is_wp_error( $id )
 						? array(
 							'slug'  => $t['slug'] ?? ( $t['name'] ?? '' ),
