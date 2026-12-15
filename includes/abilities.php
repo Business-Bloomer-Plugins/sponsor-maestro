@@ -46,6 +46,8 @@ function spag_ability_sponsor( $id ) {
 		'logo_id'   => (int) get_post_thumbnail_id( $post ),
 		'logo_url'  => (string) get_the_post_thumbnail_url( $post, 'full' ),
 		'edit_link' => admin_url( 'post.php?post=' . $post->ID . '&action=edit' ),
+		'form_url'  => spag_form_url( $post->ID ),
+		'pending'   => spag_get_pending( $post->ID ),
 	);
 }
 
@@ -138,8 +140,8 @@ function spag_register_abilities() {
 							'properties' => array(
 								'id'       => array( 'type' => 'integer' ),
 								'name'     => array( 'type' => 'string', 'description' => 'Company name.' ),
-								'description' => array( 'type' => 'string', 'description' => 'Description shown on walls. HTML allowed: strong, em, a, p.' ),
-								'url'      => array( 'type' => 'string', 'description' => 'Website URL.' ),
+								'description' => array( 'type' => 'string', 'description' => 'Description shown on walls. HTML allowed: strong, em, a, p.' . ( spag_word_limit() ? ' Max ' . spag_word_limit() . ' words.' : '' ) ),
+								'url'      => array( 'type' => 'string', 'description' => 'Website address. Saved as https.' ),
 								'link_to'  => array(
 									'type'        => 'string',
 									'enum'        => array( 'url', 'page' ),
@@ -201,6 +203,9 @@ function spag_register_abilities() {
 				$id  = $id ? $id : spag_get_sponsor_by_ref( $ref );
 				if ( ! $id ) {
 					return new WP_Error( 'spag_bad_sponsor', 'Sponsor not found.' );
+				}
+				if ( ! current_user_can( 'edit_post', $id ) ) {
+					return new WP_Error( 'spag_forbidden', 'You are not allowed to edit this sponsor.' );
 				}
 				$r = 'renew' === $input['action']
 					? spag_renew( $id, $input['end'] ?? '', $input['start'] ?? '', '' !== $ref ? $ref : null )
@@ -287,17 +292,40 @@ function spag_ability_save_sponsors( $input ) {
 			'description' => 'post_content',
 			'post_status' => 'post_status',
 		);
+		if ( isset( $s['description'] ) && spag_word_limit() && spag_word_count( $s['description'] ) > spag_word_limit() ) {
+			$out[] = array(
+				'name'  => $s['name'] ?? '',
+				/* translators: 1: words, 2: limit */
+				'error' => sprintf( 'Description has %1$d words; the limit is %2$d. Shorten it and save again.', spag_word_count( $s['description'] ), spag_word_limit() ),
+			);
+			continue;
+		}
 		foreach ( $map as $from => $to ) {
 			if ( isset( $s[ $from ] ) ) {
 				$post[ $to ] = 'description' === $from ? wp_kses_post( $s[ $from ] ) : sanitize_textarea_field( $s[ $from ] );
 			}
 		}
+		// Same rights as the admin screens: edit this sponsor, publish only if allowed.
+		if ( $id && ! current_user_can( 'edit_post', $id ) ) {
+			$out[] = array(
+				'name'  => $s['name'] ?? '',
+				'error' => 'You are not allowed to edit this sponsor.',
+			);
+			continue;
+		}
+		$can_publish = current_user_can( get_post_type_object( 'spag_sponsor' )->cap->publish_posts );
 		if ( $id ) {
 			$post['ID'] = $id;
-			$id         = wp_update_post( $post, true );
+			if ( 'publish' === ( $post['post_status'] ?? '' ) && 'publish' !== get_post_status( $id ) && ! $can_publish ) {
+				$post['post_status'] = 'pending';
+			}
+			$id = wp_update_post( $post, true );
 		} else {
 			$post['post_status'] = $post['post_status'] ?? 'publish';
-			$id                  = wp_insert_post( $post, true );
+			if ( 'publish' === $post['post_status'] && ! $can_publish ) {
+				$post['post_status'] = 'pending';
+			}
+			$id = wp_insert_post( $post, true );
 		}
 		if ( is_wp_error( $id ) ) {
 			$out[] = array(
@@ -308,7 +336,7 @@ function spag_ability_save_sponsors( $input ) {
 		}
 		$errors = array();
 		if ( isset( $s['url'] ) ) {
-			update_post_meta( $id, 'spag_url', esc_url_raw( $s['url'] ) );
+			update_post_meta( $id, 'spag_url', spag_clean_url( $s['url'] ) );
 		}
 		if ( isset( $s['link_to'] ) ) {
 			update_post_meta( $id, 'spag_link_to', 'page' === $s['link_to'] ? 'page' : 'url' );
@@ -336,6 +364,8 @@ function spag_ability_save_sponsors( $input ) {
 		}
 		if ( ! empty( $s['logo_id'] ) ) {
 			set_post_thumbnail( $id, (int) $s['logo_id'] );
+		} elseif ( ! empty( $s['logo_url'] ) && ! current_user_can( 'upload_files' ) ) {
+			$errors[] = 'Logo: you are not allowed to upload files.';
 		} elseif ( ! empty( $s['logo_url'] ) ) {
 			$media = spag_import_logo( $id, $s['logo_url'] );
 			if ( is_wp_error( $media ) ) {

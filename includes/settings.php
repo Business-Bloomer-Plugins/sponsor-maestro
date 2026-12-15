@@ -19,6 +19,8 @@ function spag_default_settings() {
 		'template'        => 'grid',
 		'sort'            => 'tier',
 		'show_desc'       => 1,
+		'max_logo_kb'     => 1024,
+		'word_limit'      => 0,
 		'page'            => 0,
 		'slug'            => 'sponsors',
 	);
@@ -50,4 +52,63 @@ function spag_page_base() {
 		}
 	}
 	return sanitize_title( spag_setting( 'slug' ) ) ?: 'sponsors';
+}
+
+/**
+ * Website address, always https. Adds https:// when missing and upgrades http://.
+ *
+ * @param string $url Raw address.
+ * @return string Clean https URL or ''.
+ */
+function spag_clean_url( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return '';
+	}
+	if ( ! preg_match( '#^[a-z][a-z0-9+.-]*://#i', $url ) ) {
+		$url = 'https://' . ltrim( $url, '/' );
+	}
+	$url  = esc_url_raw( preg_replace( '#^http://#i', 'https://', $url ), array( 'https' ) );
+	$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+	// Needs a real domain: "#", "javascript:..." or a bare word come back empty.
+	return $url && false !== strpos( $host, '.' ) && filter_var( $url, FILTER_VALIDATE_URL ) ? $url : '';
+}
+
+/**
+ * Words in a description (HTML ignored).
+ *
+ * @param string $html Description.
+ * @return int
+ */
+function spag_word_count( $html ) {
+	$text = trim( wp_strip_all_tags( (string) $html ) );
+	return '' === $text ? 0 : count( preg_split( '/\s+/u', $text ) );
+}
+
+/**
+ * Description word limit, 0 = none.
+ *
+ * @return int
+ */
+function spag_word_limit() {
+	return (int) spag_setting( 'word_limit' );
+}
+
+/**
+ * Largest logo a sponsor (or an import) may send, in bytes.
+ *
+ * @return int
+ */
+function spag_max_logo_bytes() {
+	return max( 50, (int) spag_setting( 'max_logo_kb' ) ) * KB_IN_BYTES;
+}
+
+/**
+ * Human size of the logo limit, e.g. "1 MB" or "500 KB".
+ *
+ * @return string
+ */
+function spag_max_logo_label() {
+	$kb = (int) ( spag_max_logo_bytes() / KB_IN_BYTES );
+	return 0 === $kb % 1024 ? ( $kb / 1024 ) . ' MB' : $kb . ' KB';
 }

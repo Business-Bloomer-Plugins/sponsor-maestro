@@ -324,15 +324,32 @@ function spag_import_logo( $sponsor_id, $url ) {
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/image.php';
 
-	$tmp = download_url( esc_url_raw( $url ), 30 );
-	if ( is_wp_error( $tmp ) ) {
-		return $tmp;
+	// Download with the logo size cap. wp_safe_remote_get() refuses local and private addresses, redirects included.
+	$limit = spag_max_logo_bytes();
+	$tmp   = wp_tempnam( 'spag-logo' );
+	$res   = wp_safe_remote_get(
+		esc_url_raw( $url ),
+		array(
+			'timeout'             => 30,
+			'stream'              => true,
+			'filename'            => $tmp,
+			'limit_response_size' => $limit,
+		)
+	);
+	if ( is_wp_error( $res ) || 200 !== wp_remote_retrieve_response_code( $res ) ) {
+		wp_delete_file( $tmp );
+		return is_wp_error( $res ) ? $res : new WP_Error( 'spag_download', __( 'The logo could not be downloaded.', 'sponsorship-agent' ) );
+	}
+	if ( filesize( $tmp ) >= $limit ) {
+		wp_delete_file( $tmp );
+		/* translators: %s: size, e.g. 1 MB */
+		return new WP_Error( 'spag_too_big', sprintf( __( 'The logo is larger than %s.', 'sponsorship-agent' ), spag_max_logo_label() ) );
 	}
 	$head = (string) file_get_contents( $tmp, false, null, 0, 2048 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local temp file.
 	if ( false !== stripos( $head, '<svg' ) ) {
 		$svg = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local temp file.
 		wp_delete_file( $tmp );
-		return new WP_Error( 'spag_svg', __( 'This logo is an SVG, which WordPress does not accept. Paste the URL into the Logo box on the sponsor screen to convert it to PNG, or use a PNG or WebP URL.', 'sponsorship-agent' ), array( 'svg' => strlen( $svg ) <= 2 * MB_IN_BYTES ? $svg : '' ) );
+		return new WP_Error( 'spag_svg', __( 'This logo is an SVG, which WordPress does not accept. Paste the URL into the Logo box on the sponsor screen to convert it to PNG, or use a PNG or WebP URL.', 'sponsorship-agent' ), array( 'svg' => $svg ) );
 	}
 
 	// Name the file from the URL; add an extension from the content when the URL has none.
@@ -368,6 +385,10 @@ function spag_upload_logo( $sponsor_id, $file ) {
 	require_once ABSPATH . 'wp-admin/includes/image.php';
 	if ( empty( $file['tmp_name'] ) || 'image/png' !== wp_get_image_mime( $file['tmp_name'] ) ) {
 		return new WP_Error( 'spag_not_png', __( 'The converted logo is not a PNG.', 'sponsorship-agent' ) );
+	}
+	if ( filesize( $file['tmp_name'] ) > spag_max_logo_bytes() ) {
+		/* translators: %s: size, e.g. 1 MB */
+		return new WP_Error( 'spag_too_big', sprintf( __( 'The converted logo is larger than %s. Try a simpler SVG or a PNG.', 'sponsorship-agent' ), spag_max_logo_label() ) );
 	}
 	return spag_attach_logo( $sponsor_id, $file['tmp_name'], sanitize_title( get_the_title( $sponsor_id ) ) . '-logo.png' );
 }

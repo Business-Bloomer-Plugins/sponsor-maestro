@@ -110,7 +110,7 @@ function spag_register_content() {
 			'type'              => 'string',
 			'single'            => true,
 			'show_in_rest'      => true,
-			'sanitize_callback' => 'esc_url_raw',
+			'sanitize_callback' => 'spag_clean_url',
 			'auth_callback'     => $auth,
 		)
 	);

@@ -26,6 +26,7 @@ require_once SPAG_DIR . 'includes/settings.php';
 require_once SPAG_DIR . 'includes/post-type.php';
 require_once SPAG_DIR . 'includes/dates.php';
 require_once SPAG_DIR . 'includes/wall.php';
+require_once SPAG_DIR . 'includes/sponsor-form.php';
 require_once SPAG_DIR . 'includes/abilities.php';
 
 if ( is_admin() ) {
