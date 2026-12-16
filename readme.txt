@@ -1,4 +1,4 @@
-=== Sponsorship Agent ===
+=== Sponsorship Agent – Sponsor Wall, Tiers & Bookings, Ready for AI ===
 Contributors: businessbloomer
 Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9

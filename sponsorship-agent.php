@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Sponsorship Agent
+ * Plugin Name:       Sponsorship Agent – Sponsor Wall, Tiers & Bookings, Ready for AI
  * Plugin URI:        https://wordpress.org/plugins/sponsorship-agent/
  * Description:       Manage sponsors over time: tiers, start and end dates, limited spots and sponsor history. Show them with a sponsor wall block, shortcode or copy/paste email HTML. Ships with abilities and hooks so AI agents and store plugins can add and renew sponsors.
  * Version:           0.9.11
