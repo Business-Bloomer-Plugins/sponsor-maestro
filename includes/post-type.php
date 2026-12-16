@@ -115,6 +115,18 @@ function spag_register_content() {
 		)
 	);
 
+	register_post_meta(
+		'spag_sponsor',
+		'spag_x',
+		array(
+			'type'              => 'string',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => 'spag_clean_x',
+			'auth_callback'     => $auth,
+		)
+	);
+
 	// active = always shown (default); auto = shown between the start and end dates; hidden = never shown.
 	register_post_meta(
 		'spag_sponsor',

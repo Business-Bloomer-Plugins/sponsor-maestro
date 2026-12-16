@@ -56,10 +56,26 @@ function spag_page_base() {
 }
 
 /**
- * Website address, always https. Adds https:// when missing and upgrades http://.
+ * Clean an X (Twitter) handle. Returns "@name" or an empty string.
  *
- * @param string $url Raw address.
- * @return string Clean https URL or ''.
+ * @param string $value Handle or profile address.
+ * @return string
+ */
+function spag_clean_x( $value ) {
+	$value = trim( (string) $value );
+	// Accept @name, name, or an x.com / twitter.com profile address.
+	if ( preg_match( '#(?:x|twitter)\.com/(?:\#!/)?@?([A-Za-z0-9_]{1,15})#i', $value, $m ) ) {
+		$value = $m[1];
+	}
+	$value = ltrim( $value, '@' );
+	return preg_match( '/^[A-Za-z0-9_]{1,15}$/', $value ) ? '@' . $value : '';
+}
+
+/**
+ * Clean a website address: https only, needs a real domain.
+ *
+ * @param string $url Address.
+ * @return string
  */
 function spag_clean_url( $url ) {
 	$url = trim( (string) $url );

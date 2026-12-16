@@ -169,6 +169,10 @@ function spag_details_box( $post ) {
 		<label for="spag_url"><strong><?php esc_html_e( 'Website address', 'sponsor-maestro' ); ?></strong></label><br>
 		<input type="url" id="spag_url" name="spag_url" value="<?php echo esc_attr( $url ); ?>" class="widefat" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>">
 	</p>
+	<p>
+		<label for="spag_x"><strong><?php esc_html_e( 'X (Twitter) handle', 'sponsor-maestro' ); ?></strong></label><br>
+		<input type="text" id="spag_x" name="spag_x" value="<?php echo esc_attr( get_post_meta( $post->ID, 'spag_x', true ) ); ?>" class="widefat" placeholder="@name">
+	</p>
 	<p><strong><?php esc_html_e( 'Walls link to', 'sponsor-maestro' ); ?></strong></p>
 	<p>
 		<label><input type="radio" name="spag_link_to" value="url" <?php checked( $link_to, 'url' ); ?>> <?php esc_html_e( 'The website address', 'sponsor-maestro' ); ?></label>
@@ -279,6 +283,7 @@ function spag_review_box( $post ) {
 	$rows = array(
 		__( 'Company name', 'sponsor-maestro' ) => array( esc_html( $post->post_title ), esc_html( $p['name'] ) ),
 		__( 'Website address', 'sponsor-maestro' ) => array( esc_html( get_post_meta( $post->ID, 'spag_url', true ) ), esc_html( $p['url'] ) ),
+		__( 'X (Twitter) handle', 'sponsor-maestro' ) => array( esc_html( get_post_meta( $post->ID, 'spag_x', true ) ), esc_html( $p['x'] ?? '' ) ),
 		__( 'Description', 'sponsor-maestro' )  => array( wp_kses( wpautop( $post->post_content ), spag_desc_tags() ), wp_kses( wpautop( $p['description'] ), spag_desc_tags() ) ),
 		__( 'Logo', 'sponsor-maestro' )         => array(
 			get_the_post_thumbnail( $post, 'medium', array( 'style' => 'max-width:200px;height:auto' ) ),
@@ -487,6 +492,7 @@ add_action(
 			return;
 		}
 		update_post_meta( $post_id, 'spag_url', spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_url'] ?? '' ) ) ) );
+		update_post_meta( $post_id, 'spag_x', spag_clean_x( sanitize_text_field( wp_unslash( $_POST['spag_x'] ?? '' ) ) ) );
 		update_post_meta( $post_id, 'spag_link_to', 'page' === sanitize_key( wp_unslash( $_POST['spag_link_to'] ?? '' ) ) ? 'page' : 'url' );
 		update_post_meta( $post_id, 'spag_page_id', absint( $_POST['spag_page_id'] ?? 0 ) );
 		if ( 'custom' === sanitize_key( wp_unslash( $_POST['spag_link_mode'] ?? '' ) ) ) {
