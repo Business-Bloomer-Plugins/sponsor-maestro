@@ -40,6 +40,7 @@ function spag_wall_args( $args ) {
 		'limit'     => 0,
 		'show_desc' => spag_setting( 'show_desc' ),
 		'group'     => 0,
+		'links'     => 1,
 	);
 	$args     = wp_parse_args( array_filter( (array) $args, function ( $v ) {
 		return null !== $v && '' !== $v;
@@ -51,6 +52,7 @@ function spag_wall_args( $args ) {
 	$args['limit']     = absint( $args['limit'] );
 	$args['show_desc'] = filter_var( $args['show_desc'], FILTER_VALIDATE_BOOLEAN );
 	$args['group']     = filter_var( $args['group'], FILTER_VALIDATE_BOOLEAN );
+	$args['links']     = filter_var( $args['links'], FILTER_VALIDATE_BOOLEAN );
 	$args['tier']      = array_filter( array_map( 'sanitize_title', is_array( $args['tier'] ) ? $args['tier'] : explode( ',', (string) $args['tier'] ) ) );
 	return $args;
 }
@@ -359,7 +361,7 @@ function spag_desc_links( $html, $sponsor_id = 0 ) {
  * @return string
  */
 function spag_render_item( $s, $args ) {
-	$link  = $s['url'] ? spag_link_attrs( $s['url'], $s['internal'], $s['id'] ) : '';
+	$link  = $s['url'] && $args['links'] ? spag_link_attrs( $s['url'], $s['internal'], $s['id'] ) : '';
 	$open  = $link ? '<a' . $link . '>' : '';
 	$close = $link ? '</a>' : '';
 	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] ) . ' spag-shape--' . sanitize_html_class( $s['logo_shape'] );
@@ -486,6 +488,7 @@ add_action(
 							'limit'     => $attrs['limit'] ?? 0,
 							'show_desc' => $attrs['showDesc'] ?? null,
 							'group'     => $attrs['group'] ?? 0,
+							'links'     => $attrs['links'] ?? 1,
 						)
 					);
 					if ( '' === $html && defined( 'REST_REQUEST' ) && REST_REQUEST ) {

@@ -84,6 +84,11 @@
 							label: __( 'Group by tier with headings', 'sponsorship-agent' ),
 							checked: a.group,
 							onChange: function ( v ) { set( { group: v } ); },
+						} ),
+						el( c.ToggleControl, {
+							label: __( 'Link logos to sponsor websites', 'sponsorship-agent' ),
+							checked: false !== a.links,
+							onChange: function ( v ) { set( { links: v } ); },
 						} )
 					)
 				),

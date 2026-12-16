@@ -156,7 +156,7 @@ add_filter( 'render_block_core/post-featured-image', 'spag_sponsor_logo_balance'
 
 /**
  * Sponsor logos in Query Loops get the same visual weight: wide logos come out
- * shorter, square ones taller. Set the base height with the --spag-logo-h CSS variable.
+ * shorter, square ones taller. The block's Height setting is the base size.
  *
  * @param string   $content  Block HTML.
  * @param array    $block    Parsed block.
@@ -180,9 +180,60 @@ function spag_sponsor_logo_balance( $content, $block, $instance ) {
 		return $content;
 	}
 	$tags->add_class( 'spag-logo-balanced' );
+	$vars = '--spag-logo-scale:' . round( $scale, 3 ) . ';--spag-logo-ratio:' . round( $ratio, 3 );
+	// The block's own Height setting is the logo size.
+	$height = (string) ( $block['attrs']['height'] ?? '' );
+	if ( preg_match( '/^\d+(\.\d+)?(px|em|rem|vw|vh)$/', $height ) ) {
+		$vars .= ';--spag-logo-h:' . $height;
+	}
 	$style = (string) $tags->get_attribute( 'style' );
-	$tags->set_attribute( 'style', rtrim( $style, '; ' ) . ( '' === $style ? '' : ';' ) . '--spag-logo-scale:' . round( $scale, 3 ) . ';--spag-logo-ratio:' . round( $ratio, 3 ) );
+	$tags->set_attribute( 'style', rtrim( $style, '; ' ) . ( '' === $style ? '' : ';' ) . $vars );
 	return $tags->get_updated_html();
+}
+
+add_filter( 'render_block_core/post-template', 'spag_sponsor_cta_card', 10, 3 );
+
+/**
+ * Optional last card in a Sponsors loop that invites new sponsors.
+ *
+ * @param string   $content  Block HTML.
+ * @param array    $block    Parsed block.
+ * @param WP_Block $instance Block instance.
+ * @return string
+ */
+function spag_sponsor_cta_card( $content, $block, $instance ) {
+	$query = (array) ( $instance->context['query'] ?? array() );
+	if ( 'spag_sponsor' !== ( $query['postType'] ?? '' ) || empty( $query['spagCtaUrl'] ) ) {
+		return $content;
+	}
+	$pos = strrpos( $content, '</ul>' );
+	if ( false === $pos ) {
+		return $content;
+	}
+	return substr_replace( $content, spag_cta_card_html( $query ), $pos, 0 );
+}
+
+/**
+ * Markup of the "Become a sponsor" card.
+ *
+ * @param array $query Query attributes with spagCtaUrl, spagCtaTitle, spagCtaText, spagCtaLabel.
+ * @return string
+ */
+function spag_cta_card_html( $query ) {
+	$url   = (string) $query['spagCtaUrl'];
+	$title = (string) ( $query['spagCtaTitle'] ?? '' );
+	$text  = (string) ( $query['spagCtaText'] ?? '' );
+	$label = (string) ( $query['spagCtaLabel'] ?? '' );
+	$title = '' !== $title ? $title : __( 'Your logo here', 'sponsorship-agent' );
+	$label = '' !== $label ? $label : __( 'Become a sponsor', 'sponsorship-agent' );
+
+	$html  = '<li class="wp-block-post spag-cta-card">';
+	$html .= '<p class="spag-cta-card__title">' . esc_html( $title ) . '</p>';
+	if ( '' !== $text ) {
+		$html .= '<p class="spag-cta-card__text">' . esc_html( $text ) . '</p>';
+	}
+	$html .= '<a class="spag-cta-card__link" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+	return $html . '</li>';
 }
 
 add_action( 'init', 'spag_query_loop_styles' );
@@ -194,6 +245,15 @@ add_action( 'init', 'spag_query_loop_styles' );
 function spag_query_loop_styles() {
 	wp_enqueue_block_style(
 		'core/post-featured-image',
+		array(
+			'handle' => 'spag-query-loop',
+			'src'    => SPAG_URL . 'assets/query-loop.css',
+			'path'   => SPAG_DIR . 'assets/query-loop.css',
+			'ver'    => SPAG_VERSION,
+		)
+	);
+	wp_enqueue_block_style(
+		'core/post-template',
 		array(
 			'handle' => 'spag-query-loop',
 			'src'    => SPAG_URL . 'assets/query-loop.css',

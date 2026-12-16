@@ -1,5 +1,5 @@
 /* Sponsor logos in Query Loops: every logo gets the same visual weight, whatever its shape. */
-.spag-logo-balanced{display:flex;align-items:center;justify-content:flex-start}
+.spag-logo-balanced{display:flex;align-items:center;justify-content:flex-start;min-height:calc(var(--spag-logo-h,40px) * 1.5)}
 .wp-block-post-featured-image.spag-logo-balanced{aspect-ratio:auto!important;height:auto;width:auto;max-width:100%}
 .spag-logo-balanced>figure{display:flex;justify-content:inherit;width:100%;margin:0}
 .spag-logo-balanced a{display:flex;align-items:center;justify-content:inherit;max-width:100%}
@@ -14,3 +14,10 @@
 /* "Greyscale" block style: logos turn to colour on hover. */
 .is-style-spag-greyscale img{filter:grayscale(1);opacity:.75;transition:filter .15s ease,opacity .15s ease}
 .wp-block-post:hover .is-style-spag-greyscale img,.is-style-spag-greyscale a:focus-visible img{filter:none;opacity:1}
+
+/* "Become a sponsor" card at the end of a Sponsors loop. */
+.spag-cta-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center;border:2px dashed currentColor;border-radius:12px;padding:1.25em;opacity:.85}
+.spag-cta-card p{margin:0}
+.spag-cta-card__title{font-weight:700}
+.spag-cta-card__text{font-size:.9em}
+.spag-cta-card__link{font-weight:600}

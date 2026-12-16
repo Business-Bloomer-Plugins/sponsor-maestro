@@ -110,6 +110,45 @@
 						{ className: 'components-base-control__help' },
 						__( 'The editor preview shows the same sponsors as the published page.', 'sponsorship-agent' )
 					)
+				),
+				el(
+					c.PanelBody,
+					{ title: __( 'Become a sponsor card', 'sponsorship-agent' ), initialOpen: !! query.spagCtaUrl },
+					el( c.TextControl, {
+						label: __( 'Link', 'sponsorship-agent' ),
+						help: __( 'Full URL or a path like /sponsors/#tiers. Leave empty for no card.', 'sponsorship-agent' ),
+						value: query.spagCtaUrl || '',
+						onChange: function ( v ) {
+							set( 'spagCtaUrl', v );
+						},
+						__nextHasNoMarginBottom: true,
+					} ),
+					el( c.TextControl, {
+						label: __( 'Title', 'sponsorship-agent' ),
+						placeholder: __( 'Your logo here', 'sponsorship-agent' ),
+						value: query.spagCtaTitle || '',
+						onChange: function ( v ) {
+							set( 'spagCtaTitle', v );
+						},
+						__nextHasNoMarginBottom: true,
+					} ),
+					el( c.TextControl, {
+						label: __( 'Text', 'sponsorship-agent' ),
+						value: query.spagCtaText || '',
+						onChange: function ( v ) {
+							set( 'spagCtaText', v );
+						},
+						__nextHasNoMarginBottom: true,
+					} ),
+					el( c.TextControl, {
+						label: __( 'Link text', 'sponsorship-agent' ),
+						placeholder: __( 'Become a sponsor', 'sponsorship-agent' ),
+						value: query.spagCtaLabel || '',
+						onChange: function ( v ) {
+							set( 'spagCtaLabel', v );
+						},
+						__nextHasNoMarginBottom: true,
+					} )
 				)
 		);
 	}
@@ -141,10 +180,13 @@
 				'div',
 				{
 					className: 'spag-logo-balanced' + ( props.attributes.align ? ' align' + props.attributes.align : '' ),
-					style: {
-						'--spag-logo-scale': Math.min( 1.5, Math.sqrt( 3 / ratio ) ).toFixed( 3 ),
-						'--spag-logo-ratio': ratio.toFixed( 3 ),
-					},
+					style: Object.assign(
+						{
+							'--spag-logo-scale': Math.min( 1.5, Math.sqrt( 3 / ratio ) ).toFixed( 3 ),
+							'--spag-logo-ratio': ratio.toFixed( 3 ),
+						},
+						/^\d+(\.\d+)?(px|em|rem|vw|vh)$/.test( props.attributes.height || '' ) ? { '--spag-logo-h': props.attributes.height } : {}
+					),
 				},
 				el( BlockEdit, props )
 			);
@@ -152,4 +194,32 @@
 	}, 'withBalancedLogo' );
 
 	wp.hooks.addFilter( 'editor.BlockEdit', 'spag/balanced-logo', withBalancedLogo );
+
+	// Preview of the "Become a sponsor" card under the Post Template in the editor.
+	var withCtaPreview = wp.compose.createHigherOrderComponent( function ( BlockEdit ) {
+		return function ( props ) {
+			var q = ( props.context && props.context.query ) || {};
+			if ( 'core/post-template' !== props.name || 'spag_sponsor' !== q.postType || ! q.spagCtaUrl ) {
+				return el( BlockEdit, props );
+			}
+			return el(
+				wp.element.Fragment,
+				null,
+				el( BlockEdit, props ),
+				el(
+					'ul',
+					{ className: 'spag-cta-preview', style: { listStyle: 'none', padding: 0, margin: '16px 0 0', maxWidth: '360px' } },
+					el(
+						'li',
+						{ className: 'wp-block-post spag-cta-card' },
+						el( 'p', { className: 'spag-cta-card__title' }, q.spagCtaTitle || __( 'Your logo here', 'sponsorship-agent' ) ),
+						q.spagCtaText ? el( 'p', { className: 'spag-cta-card__text' }, q.spagCtaText ) : null,
+						el( 'span', { className: 'spag-cta-card__link' }, q.spagCtaLabel || __( 'Become a sponsor', 'sponsorship-agent' ) )
+					)
+				)
+			);
+		};
+	}, 'withCtaPreview' );
+
+	wp.hooks.addFilter( 'editor.BlockEdit', 'spag/cta-preview', withCtaPreview );
 } )( window.wp );
