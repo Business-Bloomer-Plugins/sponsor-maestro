@@ -1,10 +1,10 @@
-=== Sponsorship Agent – Sponsor Wall, Tiers & Bookings, Ready for AI ===
+=== Sponsor Maestro – Sponsor Wall, Tiers & Bookings, Ready for AI ===
 Contributors: businessbloomer
 Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.11
+Stable tag: 0.9.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Manage sponsors over time: tiers, start and end dates, limited spots and history
 
 == Description ==
 
-Sponsorship Agent keeps track of who sponsors you, in which tier, and until when.
+Sponsor Maestro keeps track of who sponsors you, in which tier, and until when.
 
 * One sponsor per company: name, formatted description, logo, and a link to their website or to their own sponsor page (one click creates it, built with blocks, at /sponsors/company-name/).
 * Logo size and shape per tier: full width for top tiers, small squares for supporters.
@@ -57,5 +57,5 @@ Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, 
 
 == Changelog ==
 
-= 0.9.11 =
+= 0.9.12 =
 * First release.

@@ -2,7 +2,7 @@
 /**
  * Plugin settings with defaults.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;

@@ -5,7 +5,7 @@
  *
  * URL: /{sponsor page base}/manage/{key}/. The key is the access: no account needed.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -153,15 +153,15 @@ function spag_handle_form( $sponsor_id ) {
 	$url  = spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_website'] ?? '' ) ) );
 	// phpcs:enable
 	if ( '' === $name ) {
-		return new WP_Error( 'spag_name', __( 'Please enter your company name.', 'sponsorship-agent' ) );
+		return new WP_Error( 'spag_name', __( 'Please enter your company name.', 'sponsor-maestro' ) );
 	}
 	if ( '' === $url ) {
-		return new WP_Error( 'spag_url', __( 'Please enter your website address, starting with https://', 'sponsorship-agent' ) );
+		return new WP_Error( 'spag_url', __( 'Please enter your website address, starting with https://', 'sponsor-maestro' ) );
 	}
 	$limit = spag_word_limit();
 	if ( $limit && spag_word_count( $desc ) > $limit ) {
 		/* translators: 1: words used, 2: word limit */
-		return new WP_Error( 'spag_words', sprintf( __( 'Your description has %1$d words. Please keep it to %2$d words or fewer.', 'sponsorship-agent' ), spag_word_count( $desc ), $limit ) );
+		return new WP_Error( 'spag_words', sprintf( __( 'Your description has %1$d words. Please keep it to %2$d words or fewer.', 'sponsor-maestro' ), spag_word_count( $desc ), $limit ) );
 	}
 
 	$old  = spag_get_pending( $sponsor_id );
@@ -170,11 +170,11 @@ function spag_handle_form( $sponsor_id ) {
 		$file = $_FILES['spag_logo']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- checked below.
 		if ( $file['size'] > spag_max_logo_bytes() ) {
 			/* translators: %s: size, e.g. 1 MB */
-			return new WP_Error( 'spag_big', sprintf( __( 'The logo is larger than %s. Please send a smaller file.', 'sponsorship-agent' ), spag_max_logo_label() ) );
+			return new WP_Error( 'spag_big', sprintf( __( 'The logo is larger than %s. Please send a smaller file.', 'sponsor-maestro' ), spag_max_logo_label() ) );
 		}
 		$mime = wp_get_image_mime( $file['tmp_name'] );
 		if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/webp', 'image/gif' ), true ) ) {
-			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP or SVG image.', 'sponsorship-agent' ) );
+			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP or SVG image.', 'sponsor-maestro' ) );
 		}
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -230,7 +230,7 @@ add_action(
 		if ( 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
 			$result = isset( $_POST['spag_form_nonce'] ) && wp_verify_nonce( sanitize_key( $_POST['spag_form_nonce'] ), 'spag_form_' . $id )
 				? spag_handle_form( $id )
-				: new WP_Error( 'spag_nonce', __( 'The form expired. Please try again.', 'sponsorship-agent' ) );
+				: new WP_Error( 'spag_nonce', __( 'The form expired. Please try again.', 'sponsor-maestro' ) );
 		}
 		spag_render_form_page( $id, $result );
 		exit;
@@ -247,7 +247,7 @@ function spag_render_form_page( $id, $result ) {
 	add_filter(
 		'document_title_parts',
 		function ( $parts ) {
-			$parts['title'] = __( 'Your sponsor details', 'sponsorship-agent' );
+			$parts['title'] = __( 'Your sponsor details', 'sponsor-maestro' );
 			return $parts;
 		}
 	);
@@ -315,29 +315,29 @@ function spag_form_html( $id, $result ) {
 	wp_add_inline_style( 'spag-form', '.spag-form input[type=text],.spag-form input[type=url]{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;border:1px solid #c3c4c7;border-radius:4px;background:#fff}.spag-form label strong{display:inline-block;margin-bottom:4px}' );
 	?>
 	<div class="spag-form" style="max-width:640px;margin:0 auto">
-		<h1><?php esc_html_e( 'Your sponsor details', 'sponsorship-agent' ); ?></h1>
+		<h1><?php esc_html_e( 'Your sponsor details', 'sponsor-maestro' ); ?></h1>
 		<?php if ( true === $result ) : ?>
-			<p class="spag-form__ok" style="padding:12px 16px;border-left:4px solid #00a32a;background:#f0f6f0"><?php esc_html_e( 'Thank you! We received your details and will review them before they go live. You can come back to this page any time to change them.', 'sponsorship-agent' ); ?></p>
+			<p class="spag-form__ok" style="padding:12px 16px;border-left:4px solid #00a32a;background:#f0f6f0"><?php esc_html_e( 'Thank you! We received your details and will review them before they go live. You can come back to this page any time to change them.', 'sponsor-maestro' ); ?></p>
 		<?php elseif ( is_wp_error( $result ) ) : ?>
 			<p class="spag-form__error" style="padding:12px 16px;border-left:4px solid #d63638;background:#fcf0f1"><?php echo esc_html( $result->get_error_message() ); ?></p>
 		<?php elseif ( $pending ) : ?>
-			<p style="padding:12px 16px;border-left:4px solid #dba617;background:#fcf9e8"><?php esc_html_e( 'Your last changes are waiting for review. You can still edit them below.', 'sponsorship-agent' ); ?></p>
+			<p style="padding:12px 16px;border-left:4px solid #dba617;background:#fcf9e8"><?php esc_html_e( 'Your last changes are waiting for review. You can still edit them below.', 'sponsor-maestro' ); ?></p>
 		<?php else : ?>
-			<p><?php esc_html_e( 'This is how your company appears on our sponsor walls and in our newsletter. Changes are reviewed before they go live.', 'sponsorship-agent' ); ?></p>
+			<p><?php esc_html_e( 'This is how your company appears on our sponsor walls and in our newsletter. Changes are reviewed before they go live.', 'sponsor-maestro' ); ?></p>
 		<?php endif; ?>
 
 		<form method="post" enctype="multipart/form-data" class="spag-form__form">
 			<?php wp_nonce_field( 'spag_form_' . $id, 'spag_form_nonce' ); ?>
 			<p>
-				<label for="spag_name"><strong><?php esc_html_e( 'Company name', 'sponsorship-agent' ); ?></strong></label><br>
+				<label for="spag_name"><strong><?php esc_html_e( 'Company name', 'sponsor-maestro' ); ?></strong></label><br>
 				<input type="text" id="spag_name" name="spag_name" value="<?php echo esc_attr( $name ); ?>" required style="width:100%">
 			</p>
 			<p>
-				<label for="spag_website"><strong><?php esc_html_e( 'Website address', 'sponsorship-agent' ); ?></strong></label><br>
-				<input type="url" id="spag_website" name="spag_website" value="<?php echo esc_attr( $url ); ?>" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsorship-agent' ); ?>" required style="width:100%">
+				<label for="spag_website"><strong><?php esc_html_e( 'Website address', 'sponsor-maestro' ); ?></strong></label><br>
+				<input type="url" id="spag_website" name="spag_website" value="<?php echo esc_attr( $url ); ?>" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>" required style="width:100%">
 			</p>
 			<div>
-				<label for="spag_description"><strong><?php esc_html_e( 'Description', 'sponsorship-agent' ); ?></strong></label>
+				<label for="spag_description"><strong><?php esc_html_e( 'Description', 'sponsor-maestro' ); ?></strong></label>
 				<?php if ( spag_word_limit() ) : ?>
 					<small class="spag-words" data-limit="<?php echo (int) spag_word_limit(); ?>" style="float:right"></small>
 				<?php endif; ?>
@@ -360,17 +360,17 @@ function spag_form_html( $id, $result ) {
 				?>
 			</div>
 			<p>
-				<strong><?php esc_html_e( 'Logo', 'sponsorship-agent' ); ?></strong><br>
+				<strong><?php esc_html_e( 'Logo', 'sponsor-maestro' ); ?></strong><br>
 				<?php if ( $logo ) : ?>
 					<?php echo wp_get_attachment_image( $logo, 'medium', false, array( 'style' => 'max-width:240px;max-height:100px;width:auto;height:auto;display:block;margin:6px 0' ) ); ?>
 				<?php endif; ?>
 				<input type="file" id="spag_logo" name="spag_logo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"><br>
 				<small><?php echo esc_html( $hint ); ?> <?php
 				/* translators: %s: size, e.g. 1 MB */
-				echo esc_html( sprintf( __( 'SVG files are turned into PNG. Max %s.', 'sponsorship-agent' ), spag_max_logo_label() ) );
+				echo esc_html( sprintf( __( 'SVG files are turned into PNG. Max %s.', 'sponsor-maestro' ), spag_max_logo_label() ) );
 				?></small>
 			</p>
-			<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Send for review', 'sponsorship-agent' ); ?></button></p>
+			<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Send for review', 'sponsor-maestro' ); ?></button></p>
 		</form>
 	</div>
 	<?php ob_start(); ?>
@@ -393,7 +393,7 @@ function spag_form_html( $id, $result ) {
 			var ed = window.tinymce && tinymce.get( 'spag_description' );
 			var text = ed ? ed.getContent( { format: 'text' } ) : document.getElementById( 'spag_description' ).value.replace( /<[^>]+>/g, ' ' );
 			var n = text.trim() ? text.trim().split( /\s+/ ).length : 0;
-			out.textContent = n + ' / ' + limit + ' ' + <?php echo wp_json_encode( __( 'words', 'sponsorship-agent' ) ); ?>;
+			out.textContent = n + ' / ' + limit + ' ' + <?php echo wp_json_encode( __( 'words', 'sponsor-maestro' ) ); ?>;
 			out.style.color = n > limit ? '#d63638' : '';
 		}
 		var tries = 0, wait = setInterval( function () {
@@ -410,7 +410,7 @@ function spag_form_html( $id, $result ) {
 	document.getElementById( 'spag_logo' ).addEventListener( 'change', function () {
 		var f = this.files[ 0 ];
 		if ( f && ! /svg/i.test( f.type + f.name ) && f.size > <?php echo (int) spag_max_logo_bytes(); ?> ) {
-			window.alert( <?php echo wp_json_encode( sprintf( /* translators: %s: size */ __( 'The logo is larger than %s. Please choose a smaller file.', 'sponsorship-agent' ), spag_max_logo_label() ) ); ?> );
+			window.alert( <?php echo wp_json_encode( sprintf( /* translators: %s: size */ __( 'The logo is larger than %s. Please choose a smaller file.', 'sponsor-maestro' ), spag_max_logo_label() ) ); ?> );
 			this.value = '';
 		}
 	} );
@@ -442,7 +442,7 @@ function spag_form_html( $id, $result ) {
 				}, 'image/png' );
 			};
 			img.onerror = function () {
-				window.alert( <?php echo wp_json_encode( __( 'This SVG could not be read. Please use a PNG instead.', 'sponsorship-agent' ) ); ?> );
+				window.alert( <?php echo wp_json_encode( __( 'This SVG could not be read. Please use a PNG instead.', 'sponsor-maestro' ) ); ?> );
 				input.value = '';
 			};
 			img.src = URL.createObjectURL( new Blob( [ new XMLSerializer().serializeToString( svg ) ], { type: 'image/svg+xml' } ) );

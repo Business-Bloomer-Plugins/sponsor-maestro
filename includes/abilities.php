@@ -2,7 +2,7 @@
 /**
  * Abilities (WordPress Abilities API), exposed to MCP clients and AI agents.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -11,10 +11,10 @@ add_action(
 	'wp_abilities_api_categories_init',
 	function () {
 		wp_register_ability_category(
-			'sponsorship-agent',
+			'sponsor-maestro',
 			array(
-				'label'       => __( 'Sponsorship Agent', 'sponsorship-agent' ),
-				'description' => __( 'Sponsors, tiers and sponsorship dates.', 'sponsorship-agent' ),
+				'label'       => __( 'Sponsor Maestro', 'sponsor-maestro' ),
+				'description' => __( 'Sponsors, tiers and sponsorship dates.', 'sponsor-maestro' ),
 			)
 		);
 	}
@@ -82,11 +82,11 @@ function spag_register_abilities() {
 	}
 
 	wp_register_ability(
-		'sponsorship-agent/list-sponsors',
+		'sponsor-maestro/list-sponsors',
 		array(
-			'label'               => __( 'List sponsors', 'sponsorship-agent' ),
-			'description'         => __( 'List sponsors with descriptions, URL, logo, tier, start and end dates and active state. Filter by name, tier or status.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'List sponsors', 'sponsor-maestro' ),
+			'description'         => __( 'List sponsors with descriptions, URL, logo, tier, start and end dates and active state. Filter by name, tier or status.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -131,11 +131,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/save-sponsors',
+		'sponsor-maestro/save-sponsors',
 		array(
-			'label'               => __( 'Save sponsors', 'sponsorship-agent' ),
-			'description'         => __( 'Create or update sponsors. Matches by id, else exact name, else creates. Only fields sent change. logo_url downloads the image into the media library. For a purchase or renewal use change-dates, which handles pauses.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Save sponsors', 'sponsor-maestro' ),
+			'description'         => __( 'Create or update sponsors. Matches by id, else exact name, else creates. Only fields sent change. logo_url downloads the image into the media library. For a purchase or renewal use change-dates, which handles pauses.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -189,11 +189,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/change-dates',
+		'sponsor-maestro/change-dates',
 		array(
-			'label'               => __( 'Renew or end sponsorship', 'sponsorship-agent' ),
-			'description'         => __( 'renew: a purchase, renewal or extension moves the end date forward; if the sponsorship had lapsed it restarts from start (or today). end: cancel or refund, last day defaults to yesterday. Find the sponsor by sponsor_id or ref.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Renew or end sponsorship', 'sponsor-maestro' ),
+			'description'         => __( 'renew: a purchase, renewal or extension moves the end date forward; if the sponsorship had lapsed it restarts from start (or today). end: cancel or refund, last day defaults to yesterday. Find the sponsor by sponsor_id or ref.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -230,11 +230,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/tier-availability',
+		'sponsor-maestro/tier-availability',
 		array(
-			'label'               => __( 'Tier availability', 'sponsorship-agent' ),
-			'description'         => __( 'Spots, booked and left for each tier in the period (month or year) containing a date.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Tier availability', 'sponsor-maestro' ),
+			'description'         => __( 'Spots, booked and left for each tier in the period (month or year) containing a date.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -255,11 +255,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/get-wall-html',
+		'sponsor-maestro/get-wall-html',
 		array(
-			'label'               => __( 'Get sponsor wall HTML', 'sponsorship-agent' ),
-			'description'         => __( 'Render a sponsor wall. Use template "email" for newsletter-safe HTML of a tier.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Get sponsor wall HTML', 'sponsor-maestro' ),
+			'description'         => __( 'Render a sponsor wall. Use template "email" for newsletter-safe HTML of a tier.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -289,11 +289,11 @@ function spag_register_abilities() {
 	};
 
 	wp_register_ability(
-		'sponsorship-agent/list-tiers',
+		'sponsor-maestro/list-tiers',
 		array(
-			'label'               => __( 'List tiers', 'sponsorship-agent' ),
-			'description'         => __( 'List sponsorship tiers with rank, logo width, spots per period, period and sponsor count.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'List tiers', 'sponsor-maestro' ),
+			'description'         => __( 'List sponsorship tiers with rank, logo width, spots per period, period and sponsor count.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(),
@@ -314,11 +314,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/save-tiers',
+		'sponsor-maestro/save-tiers',
 		array(
-			'label'               => __( 'Save tiers', 'sponsorship-agent' ),
-			'description'         => __( 'Create or update tiers, matched by slug. Only fields sent change. Higher rank shows first.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Save tiers', 'sponsor-maestro' ),
+			'description'         => __( 'Create or update tiers, matched by slug. Only fields sent change. Higher rank shows first.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -366,11 +366,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/delete-tier',
+		'sponsor-maestro/delete-tier',
 		array(
-			'label'               => __( 'Delete tier', 'sponsorship-agent' ),
-			'description'         => __( 'Delete a tier. Refused while sponsors use it, unless move_to names a tier to move them to.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Delete tier', 'sponsor-maestro' ),
+			'description'         => __( 'Delete a tier. Refused while sponsors use it, unless move_to names a tier to move them to.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -407,11 +407,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/delete-sponsor',
+		'sponsor-maestro/delete-sponsor',
 		array(
-			'label'               => __( 'Delete sponsor', 'sponsorship-agent' ),
-			'description'         => __( 'Delete a sponsor, for example after a refund. Moves it to the trash unless force is true. delete_logo also deletes its logo from the media library when no other post uses it. To only stop showing a sponsor, save it with status hidden instead.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Delete sponsor', 'sponsor-maestro' ),
+			'description'         => __( 'Delete a sponsor, for example after a refund. Moves it to the trash unless force is true. delete_logo also deletes its logo from the media library when no other post uses it. To only stop showing a sponsor, save it with status hidden instead.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
@@ -471,11 +471,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/get-settings',
+		'sponsor-maestro/get-settings',
 		array(
-			'label'               => __( 'Get settings', 'sponsorship-agent' ),
-			'description'         => __( 'Read the plugin settings: default link rel and new tab, wall defaults, description word limit, max logo size.', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Get settings', 'sponsor-maestro' ),
+			'description'         => __( 'Read the plugin settings: default link rel and new tab, wall defaults, description word limit, max logo size.', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(),
@@ -490,11 +490,11 @@ function spag_register_abilities() {
 	);
 
 	wp_register_ability(
-		'sponsorship-agent/update-settings',
+		'sponsor-maestro/update-settings',
 		array(
-			'label'               => __( 'Update settings', 'sponsorship-agent' ),
-			'description'         => __( 'Change plugin settings. Only keys sent change. link_rel: array of dofollow, sponsored, nofollow, noopener, noreferrer (dofollow drops sponsored and nofollow).', 'sponsorship-agent' ),
-			'category'            => 'sponsorship-agent',
+			'label'               => __( 'Update settings', 'sponsor-maestro' ),
+			'description'         => __( 'Change plugin settings. Only keys sent change. link_rel: array of dofollow, sponsored, nofollow, noopener, noreferrer (dofollow drops sponsored and nofollow).', 'sponsor-maestro' ),
+			'category'            => 'sponsor-maestro',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(

@@ -7,7 +7,7 @@
  * on the end date. Store integrations call spag_renew() or spag_end_sponsorship()
  * (or the matching ability) and listen to the actions to send emails.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -61,7 +61,7 @@ function spag_set_dates( $sponsor_id, $start, $end, $ref = null ) {
 	$start = spag_clean_date( $start );
 	$end   = spag_clean_date( $end );
 	if ( $start && $end && $end < $start ) {
-		return new WP_Error( 'spag_bad_end', __( 'End date is before start date.', 'sponsorship-agent' ) );
+		return new WP_Error( 'spag_bad_end', __( 'End date is before start date.', 'sponsor-maestro' ) );
 	}
 	$old = spag_get_dates( $sponsor_id );
 	update_post_meta( $sponsor_id, 'spag_start', $start );
@@ -339,18 +339,18 @@ function spag_import_logo( $sponsor_id, $url ) {
 	);
 	if ( is_wp_error( $res ) || 200 !== wp_remote_retrieve_response_code( $res ) ) {
 		wp_delete_file( $tmp );
-		return is_wp_error( $res ) ? $res : new WP_Error( 'spag_download', __( 'The logo could not be downloaded.', 'sponsorship-agent' ) );
+		return is_wp_error( $res ) ? $res : new WP_Error( 'spag_download', __( 'The logo could not be downloaded.', 'sponsor-maestro' ) );
 	}
 	if ( filesize( $tmp ) >= $limit ) {
 		wp_delete_file( $tmp );
 		/* translators: %s: size, e.g. 1 MB */
-		return new WP_Error( 'spag_too_big', sprintf( __( 'The logo is larger than %s.', 'sponsorship-agent' ), spag_max_logo_label() ) );
+		return new WP_Error( 'spag_too_big', sprintf( __( 'The logo is larger than %s.', 'sponsor-maestro' ), spag_max_logo_label() ) );
 	}
 	$head = (string) file_get_contents( $tmp, false, null, 0, 2048 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local temp file.
 	if ( false !== stripos( $head, '<svg' ) ) {
 		$svg = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local temp file.
 		wp_delete_file( $tmp );
-		return new WP_Error( 'spag_svg', __( 'This logo is an SVG, which WordPress does not accept. Paste the URL into the Logo box on the sponsor screen to convert it to PNG, or use a PNG or WebP URL.', 'sponsorship-agent' ), array( 'svg' => $svg ) );
+		return new WP_Error( 'spag_svg', __( 'This logo is an SVG, which WordPress does not accept. Paste the URL into the Logo box on the sponsor screen to convert it to PNG, or use a PNG or WebP URL.', 'sponsor-maestro' ), array( 'svg' => $svg ) );
 	}
 
 	// Name the file from the URL; add an extension from the content when the URL has none.
@@ -365,7 +365,7 @@ function spag_import_logo( $sponsor_id, $url ) {
 	);
 	if ( ! $mime || ! isset( $exts[ $mime ] ) ) {
 		wp_delete_file( $tmp );
-		return new WP_Error( 'spag_not_image', __( 'That URL is not a PNG, JPG, GIF, WebP or SVG image.', 'sponsorship-agent' ) );
+		return new WP_Error( 'spag_not_image', __( 'That URL is not a PNG, JPG, GIF, WebP or SVG image.', 'sponsor-maestro' ) );
 	}
 	if ( ! preg_match( '/\.(png|jpe?g|gif|webp|avif)$/i', $name ) ) {
 		$name = sanitize_title( get_the_title( $sponsor_id ) ) . '-logo.' . $exts[ $mime ];
@@ -385,11 +385,11 @@ function spag_upload_logo( $sponsor_id, $file ) {
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/image.php';
 	if ( empty( $file['tmp_name'] ) || 'image/png' !== wp_get_image_mime( $file['tmp_name'] ) ) {
-		return new WP_Error( 'spag_not_png', __( 'The converted logo is not a PNG.', 'sponsorship-agent' ) );
+		return new WP_Error( 'spag_not_png', __( 'The converted logo is not a PNG.', 'sponsor-maestro' ) );
 	}
 	if ( filesize( $file['tmp_name'] ) > spag_max_logo_bytes() ) {
 		/* translators: %s: size, e.g. 1 MB */
-		return new WP_Error( 'spag_too_big', sprintf( __( 'The converted logo is larger than %s. Try a simpler SVG or a PNG.', 'sponsorship-agent' ), spag_max_logo_label() ) );
+		return new WP_Error( 'spag_too_big', sprintf( __( 'The converted logo is larger than %s. Try a simpler SVG or a PNG.', 'sponsor-maestro' ), spag_max_logo_label() ) );
 	}
 	return spag_attach_logo( $sponsor_id, $file['tmp_name'], sanitize_title( get_the_title( $sponsor_id ) ) . '-logo.png' );
 }
@@ -493,20 +493,20 @@ function spag_status_reason( $id ) {
 	};
 	switch ( spag_status_key( $id ) ) {
 		case 'hidden':
-			return __( 'Set to hide', 'sponsorship-agent' );
+			return __( 'Set to hide', 'sponsor-maestro' );
 		case 'visible':
-			return __( 'Set to always show', 'sponsorship-agent' );
+			return __( 'Set to always show', 'sponsor-maestro' );
 		case 'active':
 			/* translators: %s: date */
-			return $d['end'] ? sprintf( __( 'Until %s', 'sponsorship-agent' ), $fmt( $d['end'] ) ) : __( 'No end date', 'sponsorship-agent' );
+			return $d['end'] ? sprintf( __( 'Until %s', 'sponsor-maestro' ), $fmt( $d['end'] ) ) : __( 'No end date', 'sponsor-maestro' );
 		case 'upcoming':
 			/* translators: %s: date */
-			return sprintf( __( 'Starts %s', 'sponsorship-agent' ), $fmt( $d['start'] ) );
+			return sprintf( __( 'Starts %s', 'sponsor-maestro' ), $fmt( $d['start'] ) );
 		case 'expired':
 			/* translators: %s: date */
-			return sprintf( __( 'Expired %s', 'sponsorship-agent' ), $fmt( $d['end'] ) );
+			return sprintf( __( 'Expired %s', 'sponsor-maestro' ), $fmt( $d['end'] ) );
 	}
-	return __( 'No dates set', 'sponsorship-agent' );
+	return __( 'No dates set', 'sponsor-maestro' );
 }
 
 /**
@@ -516,5 +516,5 @@ function spag_status_reason( $id ) {
  * @return string
  */
 function spag_status_label( $id ) {
-	return ( spag_is_active( $id ) ? __( 'Active', 'sponsorship-agent' ) : __( 'Hidden', 'sponsorship-agent' ) ) . ': ' . spag_status_reason( $id );
+	return ( spag_is_active( $id ) ? __( 'Active', 'sponsor-maestro' ) : __( 'Hidden', 'sponsor-maestro' ) ) . ': ' . spag_status_reason( $id );
 }

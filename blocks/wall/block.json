@@ -12,7 +12,7 @@
 		"partners",
 		"sponsorship"
 	],
-	"textdomain": "sponsorship-agent",
+	"textdomain": "sponsor-maestro",
 	"attributes": {
 		"template": {
 			"type": "string",

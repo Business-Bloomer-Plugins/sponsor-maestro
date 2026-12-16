@@ -6,7 +6,7 @@
  * queries, so the variation carries its own settings in the query attribute
  * (spagStatus, spagTier, spagSort) and the plugin builds the query here.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -21,7 +21,7 @@ add_action(
 			SPAG_VERSION,
 			true
 		);
-		wp_set_script_translations( 'spag-query-loop', 'sponsorship-agent' );
+		wp_set_script_translations( 'spag-query-loop', 'sponsor-maestro' );
 	}
 );
 
@@ -221,8 +221,8 @@ function spag_cta_card_html( $query ) {
 	$title = (string) ( $query['spagCtaTitle'] ?? '' );
 	$text  = (string) ( $query['spagCtaText'] ?? '' );
 	$label = (string) ( $query['spagCtaLabel'] ?? '' );
-	$title = '' !== $title ? $title : __( 'Your logo here', 'sponsorship-agent' );
-	$label = '' !== $label ? $label : __( 'Become a sponsor', 'sponsorship-agent' );
+	$title = '' !== $title ? $title : __( 'Your logo here', 'sponsor-maestro' );
+	$label = '' !== $label ? $label : __( 'Become a sponsor', 'sponsor-maestro' );
 
 	$html  = '<li class="wp-block-post spag-cta-card">';
 	$html .= '<p class="spag-cta-card__title">' . esc_html( $title ) . '</p>';
@@ -262,7 +262,7 @@ function spag_query_loop_styles() {
 		'core/post-featured-image',
 		array(
 			'name'  => 'spag-greyscale',
-			'label' => __( 'Greyscale', 'sponsorship-agent' ),
+			'label' => __( 'Greyscale', 'sponsor-maestro' ),
 		)
 	);
 }

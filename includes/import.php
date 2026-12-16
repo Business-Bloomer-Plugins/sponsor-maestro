@@ -7,7 +7,7 @@
  * Sponsors match by id, else exact name, so importing the same file twice updates
  * instead of duplicating.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 add_action(
 	'admin_menu',
 	function () {
-		add_submenu_page( 'edit.php?post_type=spag_sponsor', __( 'Import sponsors', 'sponsorship-agent' ), __( 'Import', 'sponsorship-agent' ), 'manage_options', 'spag-import', 'spag_import_page' );
+		add_submenu_page( 'edit.php?post_type=spag_sponsor', __( 'Import sponsors', 'sponsor-maestro' ), __( 'Import', 'sponsor-maestro' ), 'manage_options', 'spag-import', 'spag_import_page' );
 	},
 	20
 );
@@ -28,7 +28,7 @@ function spag_import_page() {
 	delete_transient( 'spag_import_' . get_current_user_id() );
 	?>
 	<div class="wrap">
-		<h1><?php esc_html_e( 'Import sponsors', 'sponsorship-agent' ); ?></h1>
+		<h1><?php esc_html_e( 'Import sponsors', 'sponsor-maestro' ); ?></h1>
 		<?php if ( $report ) : ?>
 			<div class="notice notice-<?php echo empty( $report['errors'] ) ? 'success' : 'warning'; ?>">
 				<p><?php echo esc_html( $report['summary'] ); ?></p>
@@ -41,12 +41,12 @@ function spag_import_page() {
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>
-		<p><?php esc_html_e( 'Upload a JSON file with "tiers" and "sponsors". Sponsors are matched by ID, else by exact name, so the same file can be imported again to update them.', 'sponsorship-agent' ); ?></p>
+		<p><?php esc_html_e( 'Upload a JSON file with "tiers" and "sponsors". Sponsors are matched by ID, else by exact name, so the same file can be imported again to update them.', 'sponsor-maestro' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
 			<input type="hidden" name="action" value="spag_import">
 			<?php wp_nonce_field( 'spag_import' ); ?>
 			<p><input type="file" name="spag_file" accept=".json,application/json" required></p>
-			<?php submit_button( __( 'Import', 'sponsorship-agent' ) ); ?>
+			<?php submit_button( __( 'Import', 'sponsor-maestro' ) ); ?>
 		</form>
 	</div>
 	<?php
@@ -60,7 +60,7 @@ add_action( 'admin_post_spag_import', 'spag_handle_import' );
 function spag_handle_import() {
 	check_admin_referer( 'spag_import' );
 	if ( ! current_user_can( 'manage_options' ) ) {
-		wp_die( esc_html__( 'You are not allowed to import sponsors.', 'sponsorship-agent' ) );
+		wp_die( esc_html__( 'You are not allowed to import sponsors.', 'sponsor-maestro' ) );
 	}
 	$tmp  = isset( $_FILES['spag_file']['tmp_name'] ) ? sanitize_text_field( wp_unslash( $_FILES['spag_file']['tmp_name'] ) ) : '';
 	$data = null;
@@ -68,7 +68,7 @@ function spag_handle_import() {
 		$data = json_decode( (string) file_get_contents( $tmp ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local uploaded file.
 	}
 	$report = is_array( $data ) ? spag_import( $data ) : array(
-		'summary' => __( 'The file is not valid JSON (or is larger than 5 MB). Nothing was imported.', 'sponsorship-agent' ),
+		'summary' => __( 'The file is not valid JSON (or is larger than 5 MB). Nothing was imported.', 'sponsor-maestro' ),
 		'errors'  => array(),
 	);
 	set_transient( 'spag_import_' . get_current_user_id(), $report, 10 * MINUTE_IN_SECONDS );
@@ -115,7 +115,7 @@ function spag_import( $data ) {
 
 	return array(
 		/* translators: 1: tiers, 2: sponsors */
-		'summary' => sprintf( __( 'Imported %1$d tiers and %2$d sponsors.', 'sponsorship-agent' ), $tiers, $saved ),
+		'summary' => sprintf( __( 'Imported %1$d tiers and %2$d sponsors.', 'sponsor-maestro' ), $tiers, $saved ),
 		'errors'  => $errors,
 	);
 }

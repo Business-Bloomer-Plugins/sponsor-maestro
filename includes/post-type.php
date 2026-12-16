@@ -6,7 +6,7 @@
  * bold, italic, links), featured image = logo. A sponsor can link to its website
  * or to a normal page on the site (built with the block editor).
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,18 +22,18 @@ function spag_register_content() {
 		'spag_sponsor',
 		array(
 			'labels'             => array(
-				'name'               => __( 'Sponsors', 'sponsorship-agent' ),
-				'singular_name'      => __( 'Sponsor', 'sponsorship-agent' ),
-				'add_new_item'       => __( 'Add sponsor', 'sponsorship-agent' ),
-				'edit_item'          => __( 'Edit sponsor', 'sponsorship-agent' ),
-				'new_item'           => __( 'New sponsor', 'sponsorship-agent' ),
-				'view_item'          => __( 'View sponsor', 'sponsorship-agent' ),
-				'search_items'       => __( 'Search sponsors', 'sponsorship-agent' ),
-				'not_found'          => __( 'No sponsors found.', 'sponsorship-agent' ),
-				'featured_image'     => __( 'Logo', 'sponsorship-agent' ),
-				'set_featured_image' => __( 'Set logo', 'sponsorship-agent' ),
-				'remove_featured_image' => __( 'Remove logo', 'sponsorship-agent' ),
-				'use_featured_image' => __( 'Use as logo', 'sponsorship-agent' ),
+				'name'               => __( 'Sponsors', 'sponsor-maestro' ),
+				'singular_name'      => __( 'Sponsor', 'sponsor-maestro' ),
+				'add_new_item'       => __( 'Add sponsor', 'sponsor-maestro' ),
+				'edit_item'          => __( 'Edit sponsor', 'sponsor-maestro' ),
+				'new_item'           => __( 'New sponsor', 'sponsor-maestro' ),
+				'view_item'          => __( 'View sponsor', 'sponsor-maestro' ),
+				'search_items'       => __( 'Search sponsors', 'sponsor-maestro' ),
+				'not_found'          => __( 'No sponsors found.', 'sponsor-maestro' ),
+				'featured_image'     => __( 'Logo', 'sponsor-maestro' ),
+				'set_featured_image' => __( 'Set logo', 'sponsor-maestro' ),
+				'remove_featured_image' => __( 'Remove logo', 'sponsor-maestro' ),
+				'use_featured_image' => __( 'Use as logo', 'sponsor-maestro' ),
 			),
 			'public'             => false,
 			'publicly_queryable' => false,
@@ -55,15 +55,15 @@ function spag_register_content() {
 		'spag_page',
 		array(
 			'labels'        => array(
-				'name'          => __( 'Sponsor pages', 'sponsorship-agent' ),
-				'singular_name' => __( 'Sponsor page', 'sponsorship-agent' ),
-				'add_new_item'  => __( 'Add sponsor page', 'sponsorship-agent' ),
-				'edit_item'     => __( 'Edit sponsor page', 'sponsorship-agent' ),
-				'new_item'      => __( 'New sponsor page', 'sponsorship-agent' ),
-				'view_item'     => __( 'View sponsor page', 'sponsorship-agent' ),
-				'search_items'  => __( 'Search sponsor pages', 'sponsorship-agent' ),
-				'not_found'     => __( 'No sponsor pages found.', 'sponsorship-agent' ),
-				'all_items'     => __( 'Sponsor pages', 'sponsorship-agent' ),
+				'name'          => __( 'Sponsor pages', 'sponsor-maestro' ),
+				'singular_name' => __( 'Sponsor page', 'sponsor-maestro' ),
+				'add_new_item'  => __( 'Add sponsor page', 'sponsor-maestro' ),
+				'edit_item'     => __( 'Edit sponsor page', 'sponsor-maestro' ),
+				'new_item'      => __( 'New sponsor page', 'sponsor-maestro' ),
+				'view_item'     => __( 'View sponsor page', 'sponsor-maestro' ),
+				'search_items'  => __( 'Search sponsor pages', 'sponsor-maestro' ),
+				'not_found'     => __( 'No sponsor pages found.', 'sponsor-maestro' ),
+				'all_items'     => __( 'Sponsor pages', 'sponsor-maestro' ),
 			),
 			'public'        => true,
 			'show_in_menu'  => 'edit.php?post_type=spag_sponsor',
@@ -82,12 +82,12 @@ function spag_register_content() {
 		'spag_sponsor',
 		array(
 			'labels'            => array(
-				'name'          => __( 'Tiers', 'sponsorship-agent' ),
-				'singular_name' => __( 'Tier', 'sponsorship-agent' ),
-				'add_new_item'  => __( 'Add tier', 'sponsorship-agent' ),
-				'edit_item'     => __( 'Edit tier', 'sponsorship-agent' ),
-				'search_items'  => __( 'Search tiers', 'sponsorship-agent' ),
-				'not_found'     => __( 'No tiers found.', 'sponsorship-agent' ),
+				'name'          => __( 'Tiers', 'sponsor-maestro' ),
+				'singular_name' => __( 'Tier', 'sponsor-maestro' ),
+				'add_new_item'  => __( 'Add tier', 'sponsor-maestro' ),
+				'edit_item'     => __( 'Edit tier', 'sponsor-maestro' ),
+				'search_items'  => __( 'Search tiers', 'sponsor-maestro' ),
+				'not_found'     => __( 'No tiers found.', 'sponsor-maestro' ),
 			),
 			'public'            => false,
 			'show_ui'           => true,
@@ -295,9 +295,9 @@ function spag_get_tiers() {
  */
 function spag_logo_shapes() {
 	return array(
-		'free'   => array( __( 'As uploaded (landscape logos)', 'sponsorship-agent' ), '' ),
-		'wide'   => array( __( 'Wide box, 3:1', 'sponsorship-agent' ), '3/1' ),
-		'square' => array( __( 'Square box, 1:1 (icon or thumbnail)', 'sponsorship-agent' ), '1/1' ),
+		'free'   => array( __( 'As uploaded (landscape logos)', 'sponsor-maestro' ), '' ),
+		'wide'   => array( __( 'Wide box, 3:1', 'sponsor-maestro' ), '3/1' ),
+		'square' => array( __( 'Square box, 1:1 (icon or thumbnail)', 'sponsor-maestro' ), '1/1' ),
 	);
 }
 
@@ -313,19 +313,19 @@ function spag_logo_hint( $t = array() ) {
 	$full  = ! empty( $t ) && ! $t['logo_width'];
 	if ( 'square' === $shape ) {
 		/* translators: 1: px, 2: px */
-		$size = sprintf( __( 'Square logo or icon, at least %1$d x %2$d px.', 'sponsorship-agent' ), $w, $w );
+		$size = sprintf( __( 'Square logo or icon, at least %1$d x %2$d px.', 'sponsor-maestro' ), $w, $w );
 	} elseif ( 'wide' === $shape ) {
 		/* translators: 1: px, 2: px */
-		$size = sprintf( __( 'Wide logo, 3:1, at least %1$d x %2$d px.', 'sponsorship-agent' ), $w, (int) round( $w / 3 ) );
+		$size = sprintf( __( 'Wide logo, 3:1, at least %1$d x %2$d px.', 'sponsor-maestro' ), $w, (int) round( $w / 3 ) );
 	} else {
 		/* translators: %d: px */
-		$size = sprintf( __( 'Landscape logo, at least %d px wide.', 'sponsorship-agent' ), $w );
+		$size = sprintf( __( 'Landscape logo, at least %d px wide.', 'sponsor-maestro' ), $w );
 	}
 	$intro = ! empty( $t )
 		/* translators: 1: tier name, 2: width */
-		? sprintf( __( '%1$s tier shows logos %2$s.', 'sponsorship-agent' ), $t['name'], $full ? __( 'full width', 'sponsorship-agent' ) : $t['logo_width'] . ' px wide' ) . ' '
+		? sprintf( __( '%1$s tier shows logos %2$s.', 'sponsor-maestro' ), $t['name'], $full ? __( 'full width', 'sponsor-maestro' ) : $t['logo_width'] . ' px wide' ) . ' '
 		: '';
-	return $intro . $size . ' ' . __( 'Transparent PNG or WebP.', 'sponsorship-agent' );
+	return $intro . $size . ' ' . __( 'Transparent PNG or WebP.', 'sponsor-maestro' );
 }
 
 // Sponsor page URLs follow the sponsors page: refresh rewrite rules when its address changes.

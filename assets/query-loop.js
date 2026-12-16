@@ -6,8 +6,8 @@
 
 	wp.blocks.registerBlockVariation( 'core/query', {
 		name: NS,
-		title: __( 'Sponsors', 'sponsorship-agent' ),
-		description: __( 'Show sponsors with native blocks: logo, name, description.', 'sponsorship-agent' ),
+		title: __( 'Sponsors', 'sponsor-maestro' ),
+		description: __( 'Show sponsors with native blocks: logo, name, description.', 'sponsor-maestro' ),
 		icon: 'megaphone',
 		keywords: [ 'sponsors', 'logos', 'partners' ],
 		isActive: [ 'namespace' ],
@@ -63,14 +63,14 @@
 				null,
 				el(
 					c.PanelBody,
-					{ title: __( 'Sponsors', 'sponsorship-agent' ) },
+					{ title: __( 'Sponsors', 'sponsor-maestro' ) },
 					el( c.SelectControl, {
-						label: __( 'Show', 'sponsorship-agent' ),
+						label: __( 'Show', 'sponsor-maestro' ),
 						value: query.spagStatus || 'current',
 						options: [
-							{ label: __( 'Current sponsors', 'sponsorship-agent' ), value: 'current' },
-							{ label: __( 'Past sponsors', 'sponsorship-agent' ), value: 'past' },
-							{ label: __( 'All sponsors', 'sponsorship-agent' ), value: 'all' },
+							{ label: __( 'Current sponsors', 'sponsor-maestro' ), value: 'current' },
+							{ label: __( 'Past sponsors', 'sponsor-maestro' ), value: 'past' },
+							{ label: __( 'All sponsors', 'sponsor-maestro' ), value: 'all' },
 						],
 						onChange: function ( v ) {
 							set( 'spagStatus', v );
@@ -78,9 +78,9 @@
 						__nextHasNoMarginBottom: true,
 					} ),
 					el( c.SelectControl, {
-						label: __( 'Tier', 'sponsorship-agent' ),
+						label: __( 'Tier', 'sponsor-maestro' ),
 						value: query.spagTier || '',
-						options: [ { label: __( 'All tiers', 'sponsorship-agent' ), value: '' } ].concat(
+						options: [ { label: __( 'All tiers', 'sponsor-maestro' ), value: '' } ].concat(
 							tiers.map( function ( t ) {
 								return { label: t.name, value: t.slug };
 							} )
@@ -91,14 +91,14 @@
 						__nextHasNoMarginBottom: true,
 					} ),
 					el( c.SelectControl, {
-						label: __( 'Order', 'sponsorship-agent' ),
+						label: __( 'Order', 'sponsor-maestro' ),
 						value: query.spagSort || 'tier',
 						options: [
-							{ label: __( 'By tier, then manual order', 'sponsorship-agent' ), value: 'tier' },
-							{ label: __( 'Manual order', 'sponsorship-agent' ), value: 'manual' },
-							{ label: __( 'Name', 'sponsorship-agent' ), value: 'name' },
-							{ label: __( 'Newest first', 'sponsorship-agent' ), value: 'newest' },
-							{ label: __( 'Random', 'sponsorship-agent' ), value: 'random' },
+							{ label: __( 'By tier, then manual order', 'sponsor-maestro' ), value: 'tier' },
+							{ label: __( 'Manual order', 'sponsor-maestro' ), value: 'manual' },
+							{ label: __( 'Name', 'sponsor-maestro' ), value: 'name' },
+							{ label: __( 'Newest first', 'sponsor-maestro' ), value: 'newest' },
+							{ label: __( 'Random', 'sponsor-maestro' ), value: 'random' },
 						],
 						onChange: function ( v ) {
 							set( 'spagSort', v );
@@ -108,15 +108,15 @@
 					el(
 						'p',
 						{ className: 'components-base-control__help' },
-						__( 'The editor preview shows the same sponsors as the published page.', 'sponsorship-agent' )
+						__( 'The editor preview shows the same sponsors as the published page.', 'sponsor-maestro' )
 					)
 				),
 				el(
 					c.PanelBody,
-					{ title: __( 'Become a sponsor card', 'sponsorship-agent' ), initialOpen: !! query.spagCtaUrl },
+					{ title: __( 'Become a sponsor card', 'sponsor-maestro' ), initialOpen: !! query.spagCtaUrl },
 					el( c.TextControl, {
-						label: __( 'Link', 'sponsorship-agent' ),
-						help: __( 'Full URL or a path like /sponsors/#tiers. Leave empty for no card.', 'sponsorship-agent' ),
+						label: __( 'Link', 'sponsor-maestro' ),
+						help: __( 'Full URL or a path like /sponsors/#tiers. Leave empty for no card.', 'sponsor-maestro' ),
 						value: query.spagCtaUrl || '',
 						onChange: function ( v ) {
 							set( 'spagCtaUrl', v );
@@ -124,8 +124,8 @@
 						__nextHasNoMarginBottom: true,
 					} ),
 					el( c.TextControl, {
-						label: __( 'Title', 'sponsorship-agent' ),
-						placeholder: __( 'Your logo here', 'sponsorship-agent' ),
+						label: __( 'Title', 'sponsor-maestro' ),
+						placeholder: __( 'Your logo here', 'sponsor-maestro' ),
 						value: query.spagCtaTitle || '',
 						onChange: function ( v ) {
 							set( 'spagCtaTitle', v );
@@ -133,7 +133,7 @@
 						__nextHasNoMarginBottom: true,
 					} ),
 					el( c.TextControl, {
-						label: __( 'Text', 'sponsorship-agent' ),
+						label: __( 'Text', 'sponsor-maestro' ),
 						value: query.spagCtaText || '',
 						onChange: function ( v ) {
 							set( 'spagCtaText', v );
@@ -141,8 +141,8 @@
 						__nextHasNoMarginBottom: true,
 					} ),
 					el( c.TextControl, {
-						label: __( 'Link text', 'sponsorship-agent' ),
-						placeholder: __( 'Become a sponsor', 'sponsorship-agent' ),
+						label: __( 'Link text', 'sponsor-maestro' ),
+						placeholder: __( 'Become a sponsor', 'sponsor-maestro' ),
 						value: query.spagCtaLabel || '',
 						onChange: function ( v ) {
 							set( 'spagCtaLabel', v );
@@ -212,9 +212,9 @@
 					el(
 						'li',
 						{ className: 'wp-block-post spag-cta-card' },
-						el( 'p', { className: 'spag-cta-card__title' }, q.spagCtaTitle || __( 'Your logo here', 'sponsorship-agent' ) ),
+						el( 'p', { className: 'spag-cta-card__title' }, q.spagCtaTitle || __( 'Your logo here', 'sponsor-maestro' ) ),
 						q.spagCtaText ? el( 'p', { className: 'spag-cta-card__text' }, q.spagCtaText ) : null,
-						el( 'span', { className: 'spag-cta-card__link' }, q.spagCtaLabel || __( 'Become a sponsor', 'sponsorship-agent' ) )
+						el( 'span', { className: 'spag-cta-card__link' }, q.spagCtaLabel || __( 'Become a sponsor', 'sponsor-maestro' ) )
 					)
 				)
 			);

@@ -2,7 +2,7 @@
 /**
  * Sponsor wall: query, templates, shortcode, block and availability binding.
  *
- * @package SponsorshipAgent
+ * @package SponsorMaestro
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -16,13 +16,13 @@ function spag_templates() {
 	return apply_filters(
 		'spag_templates',
 		array(
-			'grid'     => __( 'Logo grid', 'sponsorship-agent' ),
-			'strip'    => __( 'Logo strip (one row that wraps)', 'sponsorship-agent' ),
-			'rows'     => __( 'Tier rows (tier name left, logos right)', 'sponsorship-agent' ),
-			'cards'    => __( 'Cards (logo + description)', 'sponsorship-agent' ),
-			'featured' => __( 'Featured (big logo + description + button)', 'sponsorship-agent' ),
-			'list'     => __( 'Names only', 'sponsorship-agent' ),
-			'email'    => __( 'Email HTML (tables, inline styles)', 'sponsorship-agent' ),
+			'grid'     => __( 'Logo grid', 'sponsor-maestro' ),
+			'strip'    => __( 'Logo strip (one row that wraps)', 'sponsor-maestro' ),
+			'rows'     => __( 'Tier rows (tier name left, logos right)', 'sponsor-maestro' ),
+			'cards'    => __( 'Cards (logo + description)', 'sponsor-maestro' ),
+			'featured' => __( 'Featured (big logo + description + button)', 'sponsor-maestro' ),
+			'list'     => __( 'Names only', 'sponsor-maestro' ),
+			'email'    => __( 'Email HTML (tables, inline styles)', 'sponsor-maestro' ),
 		)
 	);
 }
@@ -436,8 +436,8 @@ function spag_render_group( $tier, $items, $args, $index, $last ) {
  * @return string
  */
 function spag_wall_cta_html( $args ) {
-	$title = '' !== $args['cta_title'] ? $args['cta_title'] : __( 'Your logo here', 'sponsorship-agent' );
-	$label = '' !== $args['cta_label'] ? $args['cta_label'] : __( 'Become a sponsor', 'sponsorship-agent' );
+	$title = '' !== $args['cta_title'] ? $args['cta_title'] : __( 'Your logo here', 'sponsor-maestro' );
+	$label = '' !== $args['cta_label'] ? $args['cta_label'] : __( 'Become a sponsor', 'sponsor-maestro' );
 	$html  = '<div class="spag-item spag-cta-card">';
 	$html .= '<p class="spag-cta-card__title">' . esc_html( $title ) . '</p>';
 	if ( '' !== $args['cta_text'] ) {
@@ -540,7 +540,7 @@ function spag_render_item( $s, $args ) {
 		case 'featured':
 			$button = $link ? '<p class="spag-item__more"><a class="spag-item__button"' . $link . '>' . esc_html(
 				/* translators: %s: sponsor name */
-				sprintf( __( 'Visit %s', 'sponsorship-agent' ), $s['name'] )
+				sprintf( __( 'Visit %s', 'sponsor-maestro' ), $s['name'] )
 			) . '</a></p>' : '';
 			return '<div class="' . esc_attr( $cls ) . '"><div class="spag-item__logo">' . $open . spag_logo_html( $s ) . $close . '</div><div class="spag-item__main">' . $name . $desc . $button . '</div></div>';
 
@@ -663,12 +663,12 @@ function spag_availability_text( $tier, $date = '' ) {
 		return '';
 	}
 	if ( null === $a['left'] ) {
-		$text = __( 'Available', 'sponsorship-agent' );
+		$text = __( 'Available', 'sponsor-maestro' );
 	} elseif ( 0 === $a['left'] ) {
-		$text = __( 'Sold out', 'sponsorship-agent' );
+		$text = __( 'Sold out', 'sponsor-maestro' );
 	} else {
 		/* translators: 1: spots left, 2: total spots */
-		$text = sprintf( __( '%1$d of %2$d left', 'sponsorship-agent' ), $a['left'], $a['spots'] );
+		$text = sprintf( __( '%1$d of %2$d left', 'sponsor-maestro' ), $a['left'], $a['spots'] );
 	}
 	return apply_filters( 'spag_availability_text', $text, $a );
 }
@@ -682,7 +682,7 @@ add_action(
 				'render_callback' => function ( $attrs ) {
 					$html = spag_render_wall( spag_block_wall_args( $attrs ) );
 					if ( '' === $html && defined( 'REST_REQUEST' ) && REST_REQUEST ) {
-						$html = '<p>' . esc_html__( 'No sponsors match these settings.', 'sponsorship-agent' ) . '</p>';
+						$html = '<p>' . esc_html__( 'No sponsors match these settings.', 'sponsor-maestro' ) . '</p>';
 					}
 					return $html ? '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>' : '';
 				},
@@ -694,7 +694,7 @@ add_action(
 			register_block_bindings_source(
 				'spag/availability',
 				array(
-					'label'              => __( 'Sponsor tier availability', 'sponsorship-agent' ),
+					'label'              => __( 'Sponsor tier availability', 'sponsor-maestro' ),
 					'get_value_callback' => function ( $source_args ) {
 						return spag_availability_text( $source_args['tier'] ?? '', $source_args['date'] ?? '' );
 					},
