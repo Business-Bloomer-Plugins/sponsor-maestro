@@ -899,7 +899,7 @@ add_filter(
 add_action(
 	'admin_menu',
 	function () {
-		add_submenu_page( 'edit.php?post_type=spag_sponsor', __( 'Email HTML', 'sponsorship-agent' ), __( 'Email HTML', 'sponsorship-agent' ), 'edit_posts', 'spag-email', 'spag_email_page' );
+		add_submenu_page( 'edit.php?post_type=spag_sponsor', __( 'Show your sponsors', 'sponsorship-agent' ), __( 'Show & export', 'sponsorship-agent' ), 'edit_posts', 'spag-display', 'spag_display_page' );
 		add_submenu_page( 'edit.php?post_type=spag_sponsor', __( 'Sponsorship Agent settings', 'sponsorship-agent' ), __( 'Settings', 'sponsorship-agent' ), 'manage_options', 'spag-settings', 'spag_settings_page' );
 	}
 );
@@ -1076,43 +1076,163 @@ function spag_settings_page() {
 }
 
 /**
- * Email HTML page: one copy/paste block per tier.
+ * Display options for the builder screen: arg => array( label, type, choices ).
+ *
+ * @return array
  */
-function spag_email_page() {
+function spag_display_fields() {
+	$tiers = array( '' => __( 'All tiers', 'sponsorship-agent' ) );
+	foreach ( spag_get_tiers() as $t ) {
+		$tiers[ $t['slug'] ] = $t['name'];
+	}
+	$per_tier = __( 'One number, or one per tier, top tier first: 3, 4, 6', 'sponsorship-agent' );
+	return array(
+		'status'      => array( __( 'Show', 'sponsorship-agent' ), 'select', array( 'current' => __( 'Current sponsors', 'sponsorship-agent' ), 'past' => __( 'Past sponsors', 'sponsorship-agent' ), 'all' => __( 'All sponsors', 'sponsorship-agent' ) ) ),
+		'tier'        => array( __( 'Tier', 'sponsorship-agent' ), 'select', $tiers ),
+		'template'    => array( __( 'Template', 'sponsorship-agent' ), 'select', spag_templates() ),
+		'group'       => array( __( 'Group by tier, with headings', 'sponsorship-agent' ), 'check' ),
+		'heading'     => array( __( 'Tier heading', 'sponsorship-agent' ), 'select', array( 'h2' => 'H2', 'h3' => 'H3', 'h4' => 'H4', 'p' => __( 'Paragraph', 'sponsorship-agent' ) ) ),
+		'tier_desc'   => array( __( 'Tier description under the heading', 'sponsorship-agent' ), 'check' ),
+		'columns'     => array( __( 'Columns', 'sponsorship-agent' ), 'text', $per_tier ),
+		'logo_height' => array( __( 'Logo height (px)', 'sponsorship-agent' ), 'text', $per_tier ),
+		'align'       => array( __( 'Alignment', 'sponsorship-agent' ), 'select', array( 'center' => __( 'Center', 'sponsorship-agent' ), 'left' => __( 'Left', 'sponsorship-agent' ) ) ),
+		'tile'        => array( __( 'Tiles', 'sponsorship-agent' ), 'select', array( 'border' => __( 'Border', 'sponsorship-agent' ), 'background' => __( 'Background', 'sponsorship-agent' ), 'none' => __( 'None', 'sponsorship-agent' ) ) ),
+		'greyscale'   => array( __( 'Logo colours', 'sponsorship-agent' ), 'select', array( '' => __( 'Full colour', 'sponsorship-agent' ), 'grey' => __( 'Greyscale, colour on hover', 'sponsorship-agent' ), 'dim' => __( 'Faded, full on hover', 'sponsorship-agent' ) ) ),
+		'show_name'   => array( __( 'Show sponsor name', 'sponsorship-agent' ), 'check' ),
+		'show_desc'   => array( __( 'Show description (cards, featured)', 'sponsorship-agent' ), 'check' ),
+		'links'       => array( __( 'Link to sponsor websites', 'sponsorship-agent' ), 'check' ),
+		'sort'        => array( __( 'Order', 'sponsorship-agent' ), 'select', array( 'tier' => __( 'By tier, then manual order', 'sponsorship-agent' ), 'manual' => __( 'Manual order', 'sponsorship-agent' ), 'name' => __( 'Name', 'sponsorship-agent' ), 'newest' => __( 'Newest first', 'sponsorship-agent' ), 'random' => __( 'Random', 'sponsorship-agent' ) ) ),
+		'limit'       => array( __( 'Max sponsors (0 = all)', 'sponsorship-agent' ), 'number' ),
+		'cta_url'     => array( __( 'Become a sponsor card: link', 'sponsorship-agent' ), 'text', __( 'Full URL or a path like /sponsors/#tiers. Empty = no card.', 'sponsorship-agent' ) ),
+		'cta_title'   => array( __( 'Card title', 'sponsorship-agent' ), 'text', __( 'Your logo here', 'sponsorship-agent' ) ),
+		'cta_text'    => array( __( 'Card text', 'sponsorship-agent' ), 'text', '' ),
+		'cta_label'   => array( __( 'Card link text', 'sponsorship-agent' ), 'text', __( 'Become a sponsor', 'sponsorship-agent' ) ),
+	);
+}
+
+/**
+ * "Show & export": pick display settings once, get the shortcode, the web HTML and the email HTML.
+ */
+function spag_display_page() {
+	$fields  = spag_display_fields();
+	$checks  = array( 'group', 'tier_desc', 'show_name', 'show_desc', 'links' );
+	$sent    = isset( $_GET['spag_nonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_GET['spag_nonce'] ) ), 'spag_display' );
+	$values  = array(
+		'status'    => 'current',
+		'template'  => 'grid',
+		'group'     => 1,
+		'heading'   => 'h3',
+		'tier_desc' => 1,
+		'align'     => 'center',
+		'tile'      => 'border',
+		'show_desc' => 1,
+		'links'     => 1,
+		'sort'      => 'tier',
+		'limit'     => 0,
+	);
+	if ( $sent ) {
+		foreach ( $fields as $key => $f ) {
+			if ( in_array( $key, $checks, true ) ) {
+				$values[ $key ] = empty( $_GET[ $key ] ) ? 0 : 1;
+			} elseif ( isset( $_GET[ $key ] ) ) {
+				$values[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+			}
+		}
+	}
+	$args = spag_wall_args( $values );
+
+	// Shortcode with only what differs from the defaults of [spag_wall].
+	$defaults = spag_wall_args( array() );
+	$parts    = array();
+	foreach ( array_keys( $fields ) as $key ) {
+		$v = $args[ $key ];
+		$d = $defaults[ $key ];
+		if ( is_array( $v ) ) {
+			$v = implode( ',', $v );
+			$d = implode( ',', (array) $d );
+		}
+		if ( is_bool( $v ) ) {
+			$v = (int) $v;
+			$d = (int) $d;
+		}
+		if ( (string) $v !== (string) $d ) {
+			$parts[] = $key . '="' . str_replace( '"', '', (string) $v ) . '"';
+		}
+	}
+	$shortcode = '[spag_wall' . ( $parts ? ' ' . implode( ' ', $parts ) : '' ) . ']';
+
+	$html = spag_render_wall( $args );
+	$web  = $html;
+	if ( 'email' !== $args['template'] && '' !== $html ) {
+		$css = (string) file_get_contents( SPAG_DIR . 'assets/wall.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
+		$web = '<style>' . trim( $css ) . '</style>' . "\n" . $html;
+	}
 	?>
 	<div class="wrap">
-		<h1><?php esc_html_e( 'Email HTML', 'sponsorship-agent' ); ?></h1>
-		<p><?php esc_html_e( 'Current sponsors per tier as newsletter-safe HTML (tables, inline styles, full image URLs). Copy and paste into your email tool.', 'sponsorship-agent' ); ?></p>
-		<?php
-		foreach ( spag_get_tiers() as $t ) :
-			$html = spag_render_wall(
-				array(
-					'template' => 'email',
-					'tier'     => $t['slug'],
-					'status'   => 'current',
-				)
-			);
+		<h1><?php esc_html_e( 'Show your sponsors', 'sponsorship-agent' ); ?></h1>
+		<p><?php esc_html_e( 'There are four ways to show sponsors. They all use the same sponsors, tiers and link settings:', 'sponsorship-agent' ); ?></p>
+		<ol>
+			<li><?php esc_html_e( 'Query Loop (full design control): add a Query Loop block and pick the "Sponsors" variation. Use native blocks for the layout; the Sponsors panel picks current or past sponsors, tier and order. The Featured Image block gets balanced logo sizes, a Greyscale style and alignment.', 'sponsorship-agent' ); ?></li>
+			<li><?php esc_html_e( 'Sponsor Wall block: every setting below, in the block sidebar.', 'sponsorship-agent' ); ?></li>
+			<li><?php esc_html_e( 'Shortcode, for classic themes and page builders: build it below and paste it anywhere.', 'sponsorship-agent' ); ?></li>
+			<li><?php esc_html_e( 'HTML export, for newsletters or other sites: same settings, copy the HTML. Pick the Email HTML template for email tools.', 'sponsorship-agent' ); ?></li>
+		</ol>
+
+		<form method="get" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 24px;align-items:end;background:#fff;border:1px solid #dcdcde;padding:16px;margin:16px 0">
+			<input type="hidden" name="post_type" value="spag_sponsor">
+			<input type="hidden" name="page" value="spag-display">
+			<?php wp_nonce_field( 'spag_display', 'spag_nonce', false ); ?>
+			<?php
+			foreach ( $fields as $key => $f ) :
+				$value = $values[ $key ] ?? '';
+				$id    = 'spag-f-' . $key;
+				?>
+				<p style="margin:0">
+					<?php if ( 'check' === $f[1] ) : ?>
+						<label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" value="1" <?php checked( ! empty( $value ) ); ?>> <?php echo esc_html( $f[0] ); ?></label>
+					<?php else : ?>
+						<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $f[0] ); ?></label><br>
+						<?php if ( 'select' === $f[1] ) : ?>
+							<select id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $key ); ?>" style="width:100%">
+								<?php foreach ( $f[2] as $k => $label ) : ?>
+									<option value="<?php echo esc_attr( $k ); ?>" <?php selected( (string) $value, (string) $k ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						<?php else : ?>
+							<input id="<?php echo esc_attr( $id ); ?>" type="<?php echo 'number' === $f[1] ? 'number' : 'text'; ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" placeholder="<?php echo esc_attr( $f[2] ?? '' ); ?>" style="width:100%" min="0">
+						<?php endif; ?>
+					<?php endif; ?>
+				</p>
+			<?php endforeach; ?>
+			<p style="margin:0"><button class="button button-primary"><?php esc_html_e( 'Update preview', 'sponsorship-agent' ); ?></button></p>
+		</form>
+
+		<h2><?php esc_html_e( 'Shortcode', 'sponsorship-agent' ); ?></h2>
+		<div><input type="text" class="large-text code" readonly value="<?php echo esc_attr( $shortcode ); ?>"> <p><button type="button" class="button spag-copy"><?php esc_html_e( 'Copy shortcode', 'sponsorship-agent' ); ?></button></p></div>
+
+		<h2><?php esc_html_e( 'Preview', 'sponsorship-agent' ); ?></h2>
+		<div style="background:#fff;border:1px solid #dcdcde;padding:24px">
+			<?php
+			if ( '' === $html ) {
+				echo '<p><em>' . esc_html__( 'No sponsors match these settings.', 'sponsorship-agent' ) . '</em></p>';
+			} else {
+				echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
+			}
 			?>
-			<h2><?php echo esc_html( $t['name'] ); ?></h2>
-			<?php if ( ! $html ) : ?>
-				<p><em><?php esc_html_e( 'No current sponsors in this tier.', 'sponsorship-agent' ); ?></em></p>
-				<?php
-				continue;
-			endif;
-			?>
-			<div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
-				<div style="flex:1 1 420px;background:#fff;border:1px solid #dcdcde;padding:10px"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts. ?></div>
-				<div style="flex:1 1 420px">
-					<textarea class="large-text code" rows="10" readonly><?php echo esc_textarea( $html ); ?></textarea>
-					<p><button type="button" class="button button-primary spag-copy"><?php esc_html_e( 'Copy HTML', 'sponsorship-agent' ); ?></button></p>
-				</div>
+		</div>
+
+		<?php if ( '' !== $html ) : ?>
+			<h2><?php echo 'email' === $args['template'] ? esc_html__( 'Email HTML', 'sponsorship-agent' ) : esc_html__( 'HTML with styles', 'sponsorship-agent' ); ?></h2>
+			<div>
+				<textarea class="large-text code" rows="10" readonly><?php echo esc_textarea( $web ); ?></textarea>
+				<p><button type="button" class="button spag-copy"><?php esc_html_e( 'Copy HTML', 'sponsorship-agent' ); ?></button></p>
 			</div>
-		<?php endforeach; ?>
+		<?php endif; ?>
 	</div>
 	<script>
 	document.querySelectorAll( '.spag-copy' ).forEach( function ( b ) {
 		b.addEventListener( 'click', function () {
-			var t = b.closest( 'div' ).querySelector( 'textarea' );
+			var t = b.closest( 'div' ).querySelector( 'textarea, input' );
 			navigator.clipboard.writeText( t.value ).then( function () {
 				var label = b.textContent;
 				b.textContent = <?php echo wp_json_encode( __( 'Copied', 'sponsorship-agent' ) ); ?>;

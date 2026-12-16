@@ -5,7 +5,7 @@
 	"title": "Sponsor Wall",
 	"category": "widgets",
 	"icon": "megaphone",
-	"description": "Show sponsors by tier, current or past, as logos, cards, a list or email HTML.",
+	"description": "Show sponsors by tier, current or past: logo grid with tier headings, strip, tier rows, cards, featured, names or email HTML.",
 	"keywords": [
 		"sponsors",
 		"logos",
@@ -34,17 +34,65 @@
 			"type": "number",
 			"default": 0
 		},
-		"showDesc": {
-			"type": "boolean",
-			"default": true
-		},
 		"group": {
 			"type": "boolean",
 			"default": false
 		},
+		"heading": {
+			"type": "string",
+			"default": "h3"
+		},
+		"tierDesc": {
+			"type": "boolean",
+			"default": true
+		},
+		"columns": {
+			"type": "string",
+			"default": ""
+		},
+		"logoHeight": {
+			"type": "string",
+			"default": ""
+		},
+		"logoAlign": {
+			"type": "string",
+			"default": "center"
+		},
+		"tile": {
+			"type": "string",
+			"default": "border"
+		},
+		"greyscale": {
+			"type": "string",
+			"default": ""
+		},
+		"showName": {
+			"type": "boolean",
+			"default": false
+		},
+		"showDesc": {
+			"type": "boolean",
+			"default": true
+		},
 		"links": {
 			"type": "boolean",
 			"default": true
+		},
+		"ctaUrl": {
+			"type": "string",
+			"default": ""
+		},
+		"ctaTitle": {
+			"type": "string",
+			"default": ""
+		},
+		"ctaText": {
+			"type": "string",
+			"default": ""
+		},
+		"ctaLabel": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {

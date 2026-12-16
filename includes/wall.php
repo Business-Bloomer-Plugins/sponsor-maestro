@@ -16,45 +16,137 @@ function spag_templates() {
 	return apply_filters(
 		'spag_templates',
 		array(
-			'grid'      => __( 'Logo grid', 'sponsorship-agent' ),
-			'cards'     => __( 'Cards (logo + description)', 'sponsorship-agent' ),
-			'spotlight' => __( 'Spotlight (big cards)', 'sponsorship-agent' ),
-			'list'      => __( 'Text list', 'sponsorship-agent' ),
-			'email'     => __( 'Email HTML (tables, inline styles)', 'sponsorship-agent' ),
+			'grid'     => __( 'Logo grid', 'sponsorship-agent' ),
+			'strip'    => __( 'Logo strip (one row that wraps)', 'sponsorship-agent' ),
+			'rows'     => __( 'Tier rows (tier name left, logos right)', 'sponsorship-agent' ),
+			'cards'    => __( 'Cards (logo + description)', 'sponsorship-agent' ),
+			'featured' => __( 'Featured (big logo + description + button)', 'sponsorship-agent' ),
+			'list'     => __( 'Names only', 'sponsorship-agent' ),
+			'email'    => __( 'Email HTML (tables, inline styles)', 'sponsorship-agent' ),
 		)
 	);
 }
 
 /**
- * Normalise wall arguments.
+ * Normalise wall arguments. Shared by the block, the shortcode and the HTML export.
+ *
+ * Columns and logo height take one value, or one per tier, top tier first: "3,4,6".
  *
  * @param array $args Raw args.
  * @return array
  */
 function spag_wall_args( $args ) {
 	$defaults = array(
-		'template'  => spag_setting( 'template' ),
-		'tier'      => '',
-		'status'    => spag_setting( 'exclude_expired' ) ? 'current' : 'all',
-		'sort'      => spag_setting( 'sort' ),
-		'limit'     => 0,
-		'show_desc' => spag_setting( 'show_desc' ),
-		'group'     => 0,
-		'links'     => 1,
+		'template'    => spag_setting( 'template' ),
+		'tier'        => '',
+		'status'      => spag_setting( 'exclude_expired' ) ? 'current' : 'all',
+		'sort'        => spag_setting( 'sort' ),
+		'limit'       => 0,
+		'show_desc'   => spag_setting( 'show_desc' ),
+		'show_name'   => 0,
+		'group'       => 0,
+		'heading'     => 'h3',
+		'tier_desc'   => 1,
+		'columns'     => '',
+		'logo_height' => '',
+		'links'       => 1,
+		'greyscale'   => 0,
+		'align'       => 'center',
+		'tile'        => 'border',
+		'cta_url'     => '',
+		'cta_title'   => '',
+		'cta_text'    => '',
+		'cta_label'   => '',
 	);
-	$args     = wp_parse_args( array_filter( (array) $args, function ( $v ) {
-		return null !== $v && '' !== $v;
-	} ), $defaults );
+	$args     = wp_parse_args(
+		array_filter(
+			(array) $args,
+			function ( $v ) {
+				return null !== $v && '' !== $v;
+			}
+		),
+		$defaults
+	);
 
-	$args['template']  = array_key_exists( $args['template'], spag_templates() ) ? $args['template'] : 'grid';
-	$args['status']    = in_array( $args['status'], array( 'current', 'past', 'all' ), true ) ? $args['status'] : 'current';
-	$args['sort']      = in_array( $args['sort'], array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $args['sort'] : 'tier';
-	$args['limit']     = absint( $args['limit'] );
-	$args['show_desc'] = filter_var( $args['show_desc'], FILTER_VALIDATE_BOOLEAN );
-	$args['group']     = filter_var( $args['group'], FILTER_VALIDATE_BOOLEAN );
-	$args['links']     = filter_var( $args['links'], FILTER_VALIDATE_BOOLEAN );
-	$args['tier']      = array_filter( array_map( 'sanitize_title', is_array( $args['tier'] ) ? $args['tier'] : explode( ',', (string) $args['tier'] ) ) );
+	if ( 'spotlight' === $args['template'] ) {
+		$args['template'] = 'featured'; // Old name.
+	}
+	$args['template']    = array_key_exists( $args['template'], spag_templates() ) ? $args['template'] : 'grid';
+	$args['status']      = in_array( $args['status'], array( 'current', 'past', 'all' ), true ) ? $args['status'] : 'current';
+	$args['sort']        = in_array( $args['sort'], array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $args['sort'] : 'tier';
+	$args['limit']       = absint( $args['limit'] );
+	$args['heading']     = in_array( $args['heading'], array( 'h2', 'h3', 'h4', 'p' ), true ) ? $args['heading'] : 'h3';
+	$args['align']       = in_array( $args['align'], array( 'left', 'center' ), true ) ? $args['align'] : 'center';
+	$args['tile']        = in_array( $args['tile'], array( 'none', 'border', 'background' ), true ) ? $args['tile'] : 'border';
+	$args['greyscale']   = in_array( (string) $args['greyscale'], array( 'dim', 'grey' ), true ) ? (string) $args['greyscale'] : ( filter_var( $args['greyscale'], FILTER_VALIDATE_BOOLEAN ) ? 'grey' : '' );
+	$args['columns']     = spag_int_list( $args['columns'], 1, 12 );
+	$args['logo_height'] = spag_int_list( $args['logo_height'], 12, 400 );
+	foreach ( array( 'show_desc', 'show_name', 'group', 'tier_desc', 'links' ) as $key ) {
+		$args[ $key ] = filter_var( $args[ $key ], FILTER_VALIDATE_BOOLEAN );
+	}
+	foreach ( array( 'cta_title', 'cta_text', 'cta_label' ) as $key ) {
+		$args[ $key ] = sanitize_text_field( (string) $args[ $key ] );
+	}
+	$args['cta_url'] = esc_url_raw( (string) $args['cta_url'] );
+	if ( 'rows' === $args['template'] ) {
+		$args['group'] = true; // Rows are tiers by definition.
+	}
+	$args['tier'] = array_filter( array_map( 'sanitize_title', is_array( $args['tier'] ) ? $args['tier'] : explode( ',', (string) $args['tier'] ) ) );
 	return $args;
+}
+
+/**
+ * "3, 4, 6" or array( 3, 4, 6 ) to a clean list of integers within bounds.
+ *
+ * @param mixed $value Value.
+ * @param int   $min   Lowest allowed.
+ * @param int   $max   Highest allowed.
+ * @return int[]
+ */
+function spag_int_list( $value, $min, $max ) {
+	$list = is_array( $value ) ? $value : explode( ',', (string) $value );
+	$out  = array();
+	foreach ( $list as $v ) {
+		$v = (int) trim( (string) $v );
+		if ( $v ) {
+			$out[] = max( $min, min( $max, $v ) );
+		}
+	}
+	return $out;
+}
+
+/**
+ * Value for the n-th group from a per-tier list; the last value repeats.
+ *
+ * @param int[] $list     Values.
+ * @param int   $index    Group index, 0 = first.
+ * @param int   $fallback Used when the list is empty.
+ * @return int
+ */
+function spag_nth( $list, $index, $fallback ) {
+	if ( ! $list ) {
+		return $fallback;
+	}
+	return $list[ min( $index, count( $list ) - 1 ) ];
+}
+
+/**
+ * Size of a logo for balanced sizing: a 3:1 logo keeps the base height,
+ * others scale so they cover the same area.
+ *
+ * @param int $logo_id Attachment ID.
+ * @return array|null { scale: float, ratio: float }
+ */
+function spag_logo_metrics( $logo_id ) {
+	$meta = $logo_id ? wp_get_attachment_metadata( $logo_id ) : array();
+	if ( empty( $meta['width'] ) || empty( $meta['height'] ) ) {
+		return null;
+	}
+	$ratio = $meta['width'] / $meta['height'];
+	return array(
+		'scale' => round( min( 1.5, sqrt( 3 / $ratio ) ), 3 ),
+		'ratio' => round( $ratio, 3 ),
+	);
 }
 
 /**
@@ -223,13 +315,13 @@ function spag_link_attrs( $url, $internal = false, $sponsor_id = 0 ) {
 /**
  * Render a wall.
  *
- * @param array $args Wall args.
+ * @param array $args Wall args, see spag_wall_args().
  * @return string HTML.
  */
 function spag_render_wall( $args = array() ) {
 	$args     = spag_wall_args( $args );
 	$sponsors = spag_get_wall_sponsors( $args );
-	if ( ! $sponsors ) {
+	if ( ! $sponsors && ! $args['cta_url'] ) {
 		return '';
 	}
 
@@ -241,24 +333,42 @@ function spag_render_wall( $args = array() ) {
 
 	$groups = array();
 	if ( $args['group'] ) {
+		$ranks = array();
 		foreach ( $sponsors as $s ) {
-			$groups[ $s['tier_name'] ][] = $s;
+			$groups[ $s['tier'] ][] = $s;
+			$ranks[ $s['tier'] ]    = $s['rank'];
 		}
+		// Top tier first, whatever the sort inside each tier.
+		uksort(
+			$groups,
+			function ( $a, $b ) use ( $ranks ) {
+				return $ranks[ $b ] <=> $ranks[ $a ];
+			}
+		);
 	} else {
 		$groups[''] = $sponsors;
 	}
-
-	$html = '';
-	foreach ( $groups as $label => $items ) {
-		if ( '' !== $label ) {
-			$html .= '<h3 class="spag-wall__tier">' . esc_html( $label ) . '</h3>';
-		}
-		$html .= '<div class="spag-wall spag-wall--' . esc_attr( $args['template'] ) . '">';
-		foreach ( $items as $s ) {
-			$html .= spag_render_item( $s, $args );
-		}
-		$html .= '</div>';
+	if ( ! $groups ) {
+		$groups[''] = array();
 	}
+
+	$classes = array(
+		'spag-walls',
+		'spag-walls--' . $args['template'],
+		'spag-align--' . $args['align'],
+		'spag-tile--' . $args['tile'],
+	);
+	if ( $args['greyscale'] ) {
+		$classes[] = 'spag-tone--' . $args['greyscale'];
+	}
+	$html  = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">';
+	$index = 0;
+	$last  = count( $groups ) - 1;
+	foreach ( $groups as $tier => $items ) {
+		$html .= spag_render_group( (string) $tier, $items, $args, $index, $index === $last );
+		++$index;
+	}
+	$html .= '</div>';
 
 	/**
 	 * Filter the wall HTML.
@@ -271,42 +381,94 @@ function spag_render_wall( $args = array() ) {
 }
 
 /**
- * Logo image or name fallback, sized by the tier's width and shape.
+ * One group of sponsors: a tier with its heading, or all sponsors.
  *
- * @param array $s      Sponsor data.
- * @param int   $width  Width in px, 0 = full width.
- * @param float $height Max height as a share of the width, for logos "as uploaded".
+ * @param string  $tier  Tier slug, '' when not grouped.
+ * @param array[] $items Sponsors.
+ * @param array   $args  Wall args.
+ * @param int     $index Group position, 0 = first (top tier).
+ * @param bool    $last  Last group: the CTA card goes here.
  * @return string
  */
-function spag_logo_html( $s, $width, $height = .4 ) {
-	if ( ! $s['logo_id'] ) {
+function spag_render_group( $tier, $items, $args, $index, $last ) {
+	$defaults = array(
+		'grid'     => array( $args['group'] ? 3 : 5, $args['group'] ? 56 : 44 ),
+		'strip'    => array( 0, 40 ),
+		'rows'     => array( 3, 56 ),
+		'cards'    => array( 3, 44 ),
+		'featured' => array( 1, 80 ),
+		'list'     => array( 3, 0 ),
+	);
+	list( $cols_default, $height_default ) = $defaults[ $args['template'] ];
+	// Lower tiers get more columns and smaller logos unless told otherwise.
+	$cols   = spag_nth( $args['columns'], $index, $cols_default ? $cols_default + ( $args['group'] && 'grid' === $args['template'] ? $index : 0 ) : 0 );
+	$height = spag_nth( $args['logo_height'], $index, (int) round( $height_default * pow( .8, $args['group'] ? $index : 0 ) ) );
+
+	$style = '--spag-logo-h:' . $height . 'px' . ( $cols ? ';--spag-cols:' . $cols : '' );
+	$html  = '<section class="spag-group' . ( $tier ? ' spag-group--' . esc_attr( sanitize_html_class( $tier ) ) : '' ) . '" style="' . esc_attr( $style ) . '">';
+
+	if ( '' !== $tier ) {
+		$term = get_term_by( 'slug', $tier, 'spag_tier' );
+		$tag  = $args['heading'];
+		$html .= '<div class="spag-group__head">';
+		$html .= '<' . $tag . ' class="spag-group__title">' . esc_html( $term ? $term->name : $tier ) . '</' . $tag . '>';
+		if ( $args['tier_desc'] && $term && '' !== trim( $term->description ) ) {
+			$html .= '<p class="spag-group__desc">' . esc_html( $term->description ) . '</p>';
+		}
+		$html .= '</div>';
+	}
+
+	$html .= '<div class="spag-wall spag-wall--' . esc_attr( $args['template'] ) . '">';
+	foreach ( $items as $s ) {
+		$html .= spag_render_item( $s, $args );
+	}
+	if ( $last && $args['cta_url'] && 'list' !== $args['template'] ) {
+		$html .= spag_wall_cta_html( $args );
+	}
+	$html .= '</div></section>';
+	return $html;
+}
+
+/**
+ * "Become a sponsor" card at the end of a wall.
+ *
+ * @param array $args Wall args.
+ * @return string
+ */
+function spag_wall_cta_html( $args ) {
+	$title = '' !== $args['cta_title'] ? $args['cta_title'] : __( 'Your logo here', 'sponsorship-agent' );
+	$label = '' !== $args['cta_label'] ? $args['cta_label'] : __( 'Become a sponsor', 'sponsorship-agent' );
+	$html  = '<div class="spag-item spag-cta-card">';
+	$html .= '<p class="spag-cta-card__title">' . esc_html( $title ) . '</p>';
+	if ( '' !== $args['cta_text'] ) {
+		$html .= '<p class="spag-cta-card__text">' . esc_html( $args['cta_text'] ) . '</p>';
+	}
+	$html .= '<a class="spag-cta-card__link" href="' . esc_url( $args['cta_url'] ) . '">' . esc_html( $label ) . '</a>';
+	return $html . '</div>';
+}
+
+/**
+ * Logo image with balanced sizing, or the name when there's no logo.
+ *
+ * @param array $s Sponsor data.
+ * @return string
+ */
+function spag_logo_html( $s ) {
+	$metrics = spag_logo_metrics( $s['logo_id'] );
+	if ( ! $s['logo_id'] || ! $metrics ) {
 		return '<span class="spag-logo spag-logo--text">' . esc_html( $s['name'] ) . '</span>';
 	}
-	$ratio = spag_logo_shapes()[ $s['logo_shape'] ][1] ?? '';
-	// Full-width logos as uploaded still get a height cap, so tall logos stay readable.
-	$style = $ratio ? 'width:100%;height:100%;object-fit:contain' : 'max-height:' . ( $width ? (int) round( $width * $height ) : 160 ) . 'px';
-	$img   = wp_get_attachment_image(
+	return wp_get_attachment_image(
 		$s['logo_id'],
-		$width && $width <= 300 ? 'medium_large' : 'full',
+		'medium_large',
 		false,
 		array(
 			'class'   => 'spag-logo',
 			'alt'     => $s['name'],
-			'style'   => $style,
+			'style'   => '--spag-logo-scale:' . $metrics['scale'] . ';--spag-logo-ratio:' . $metrics['ratio'],
 			'loading' => 'lazy',
 		)
 	);
-	return $ratio ? '<span class="spag-logo-box" style="aspect-ratio:' . esc_attr( $ratio ) . '">' . $img . '</span>' : $img;
-}
-
-/**
- * CSS width of a logo slot.
- *
- * @param int $width Width in px, 0 = full width.
- * @return string
- */
-function spag_css_width( $width ) {
-	return $width ? (int) $width . 'px' : '100%';
 }
 
 /**
@@ -362,27 +524,28 @@ function spag_desc_links( $html, $sponsor_id = 0 ) {
  */
 function spag_render_item( $s, $args ) {
 	$link  = $s['url'] && $args['links'] ? spag_link_attrs( $s['url'], $s['internal'], $s['id'] ) : '';
-	$open  = $link ? '<a' . $link . '>' : '';
+	$open  = $link ? '<a class="spag-item__link"' . $link . '>' : '';
 	$close = $link ? '</a>' : '';
-	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] ) . ' spag-shape--' . sanitize_html_class( $s['logo_shape'] );
+	$cls   = 'spag-item spag-item--' . sanitize_html_class( $s['tier'] );
+	$name  = $args['show_name'] ? '<p class="spag-item__name">' . $open . esc_html( $s['name'] ) . $close . '</p>' : '';
+	$desc  = $args['show_desc'] && trim( $s['desc'] ) ? '<div class="spag-item__body">' . spag_desc_html( $s['desc'], $s['id'] ) . '</div>' : '';
 
 	switch ( $args['template'] ) {
 		case 'list':
 			return '<span class="' . esc_attr( $cls ) . '">' . $open . esc_html( $s['name'] ) . $close . '</span>';
 
 		case 'cards':
-		case 'spotlight':
-			$spot  = 'spotlight' === $args['template'];
-			$width = $spot && $s['logo_width'] ? max( 280, $s['logo_width'] ) : $s['logo_width'];
-			$html  = '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . spag_css_width( $width ) . '">';
-			$html .= '<div class="spag-item__logo">' . $open . spag_logo_html( $s, $width, $spot ? .5 : .4 ) . $close . '</div>';
-			if ( $args['show_desc'] && trim( $s['desc'] ) ) {
-				$html .= '<div class="spag-item__body">' . spag_desc_html( $s['desc'], $s['id'] ) . '</div>';
-			}
-			return $html . '</div>';
+			return '<div class="' . esc_attr( $cls ) . '"><div class="spag-item__logo">' . $open . spag_logo_html( $s ) . $close . '</div>' . $name . $desc . '</div>';
 
-		default:
-			return '<div class="' . esc_attr( $cls ) . '" style="--spag-logo:' . spag_css_width( $s['logo_width'] ) . '">' . $open . spag_logo_html( $s, $s['logo_width'] ) . $close . '</div>';
+		case 'featured':
+			$button = $link ? '<p class="spag-item__more"><a class="spag-item__button"' . $link . '>' . esc_html(
+				/* translators: %s: sponsor name */
+				sprintf( __( 'Visit %s', 'sponsorship-agent' ), $s['name'] )
+			) . '</a></p>' : '';
+			return '<div class="' . esc_attr( $cls ) . '"><div class="spag-item__logo">' . $open . spag_logo_html( $s ) . $close . '</div><div class="spag-item__main">' . $name . $desc . $button . '</div></div>';
+
+		default: // grid, strip, rows.
+			return '<div class="' . esc_attr( $cls ) . '">' . $open . spag_logo_html( $s ) . $close . $name . '</div>';
 	}
 }
 
@@ -426,6 +589,44 @@ function spag_render_email( $sponsors, $args ) {
 	}
 	$html .= '</table>';
 	return apply_filters( 'spag_email_html', $html, $sponsors, $args );
+}
+
+/**
+ * Sponsor Wall block attributes to wall args.
+ *
+ * @param array $attrs Block attributes.
+ * @return array
+ */
+function spag_block_wall_args( $attrs ) {
+	$map  = array(
+		'template'   => 'template',
+		'tier'       => 'tier',
+		'status'     => 'status',
+		'sort'       => 'sort',
+		'limit'      => 'limit',
+		'group'      => 'group',
+		'heading'    => 'heading',
+		'tierDesc'   => 'tier_desc',
+		'columns'    => 'columns',
+		'logoHeight' => 'logo_height',
+		'logoAlign'  => 'align',
+		'tile'       => 'tile',
+		'greyscale'  => 'greyscale',
+		'showName'   => 'show_name',
+		'showDesc'   => 'show_desc',
+		'links'      => 'links',
+		'ctaUrl'     => 'cta_url',
+		'ctaTitle'   => 'cta_title',
+		'ctaText'    => 'cta_text',
+		'ctaLabel'   => 'cta_label',
+	);
+	$args = array();
+	foreach ( $map as $attr => $arg ) {
+		if ( array_key_exists( $attr, $attrs ) ) {
+			$args[ $arg ] = is_bool( $attrs[ $attr ] ) ? (int) $attrs[ $attr ] : $attrs[ $attr ];
+		}
+	}
+	return $args;
 }
 
 add_shortcode(
@@ -479,18 +680,7 @@ add_action(
 			SPAG_DIR . 'blocks/wall',
 			array(
 				'render_callback' => function ( $attrs ) {
-					$html = spag_render_wall(
-						array(
-							'template'  => $attrs['template'] ?? '',
-							'tier'      => $attrs['tier'] ?? '',
-							'status'    => $attrs['status'] ?? '',
-							'sort'      => $attrs['sort'] ?? '',
-							'limit'     => $attrs['limit'] ?? 0,
-							'show_desc' => $attrs['showDesc'] ?? null,
-							'group'     => $attrs['group'] ?? 0,
-							'links'     => $attrs['links'] ?? 1,
-						)
-					);
+					$html = spag_render_wall( spag_block_wall_args( $attrs ) );
 					if ( '' === $html && defined( 'REST_REQUEST' ) && REST_REQUEST ) {
 						$html = '<p>' . esc_html__( 'No sponsors match these settings.', 'sponsorship-agent' ) . '</p>';
 					}

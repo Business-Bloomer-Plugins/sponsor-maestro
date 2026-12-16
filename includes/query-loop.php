@@ -168,19 +168,16 @@ function spag_sponsor_logo_balance( $content, $block, $instance ) {
 	if ( ! $post_id || '' === $content || 'spag_sponsor' !== get_post_type( $post_id ) ) {
 		return $content;
 	}
-	$meta = wp_get_attachment_metadata( (int) get_post_thumbnail_id( $post_id ) );
-	if ( empty( $meta['width'] ) || empty( $meta['height'] ) ) {
+	$metrics = spag_logo_metrics( (int) get_post_thumbnail_id( $post_id ) );
+	if ( ! $metrics ) {
 		return $content;
 	}
-	// A 3:1 logo keeps the base height; others scale so they cover the same area.
-	$ratio = $meta['width'] / $meta['height'];
-	$scale = min( 1.5, sqrt( 3 / $ratio ) );
 	$tags  = new WP_HTML_Tag_Processor( $content );
 	if ( ! $tags->next_tag( 'figure' ) ) {
 		return $content;
 	}
 	$tags->add_class( 'spag-logo-balanced' );
-	$vars = '--spag-logo-scale:' . round( $scale, 3 ) . ';--spag-logo-ratio:' . round( $ratio, 3 );
+	$vars = '--spag-logo-scale:' . $metrics['scale'] . ';--spag-logo-ratio:' . $metrics['ratio'];
 	// The block's own Height setting is the logo size.
 	$height = (string) ( $block['attrs']['height'] ?? '' );
 	if ( preg_match( '/^\d+(\.\d+)?(px|em|rem|vw|vh)$/', $height ) ) {

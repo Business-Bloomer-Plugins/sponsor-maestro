@@ -1,20 +1,78 @@
-.spag-wall{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:center;margin:0 0 2em}
-.spag-wall__tier{margin:1.5em 0 .75em}
+/* Sponsor Wall: block, shortcode and HTML export share these styles. */
+.spag-walls{--spag-gap:16px}
+.spag-group{margin:0 0 2.5em}
+.spag-group:last-child{margin-bottom:0}
+.spag-group__head{margin:0 0 1em}
+.spag-align--center .spag-group__head{text-align:center}
+.spag-group__title{margin:0}
+.spag-group__desc{margin:.35em 0 0;opacity:.75}
+.spag-wall{margin:0}
 .spag-wall a{text-decoration:none}
-.spag-logo{display:block;width:100%;height:auto}
-.spag-logo--text{width:auto;font-weight:700;font-size:1.1em;line-height:1.3}
-.spag-wall--grid .spag-item{flex:0 1 var(--spag-logo,160px);max-width:var(--spag-logo,160px);display:flex;justify-content:center}
-.spag-wall--grid .spag-logo:not(.spag-logo--text),.spag-wall--cards .spag-logo,.spag-wall--spotlight .spag-logo{width:auto;max-width:100%;object-fit:contain}
-.spag-logo-box{display:block;width:100%}
-.spag-logo-box .spag-logo{width:100%;height:100%;max-width:none}
-.spag-wall--cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-items:stretch}
-.spag-wall--cards .spag-item,.spag-wall--spotlight .spag-item{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid rgba(0,0,0,.1);border-radius:8px}
-.spag-wall--cards .spag-item__logo{max-width:min(100%,var(--spag-logo,160px))}
-.spag-wall--spotlight{flex-direction:column;align-items:stretch}
-.spag-wall--spotlight .spag-item{flex-direction:row;align-items:flex-start;gap:28px;padding:28px}
-.spag-wall--spotlight .spag-item__logo{flex:0 0 min(40%,var(--spag-logo,280px))}
+.spag-item__link{display:block;max-width:100%}
+
+/* Logos: balanced sizing, every logo gets the same visual weight. --spag-logo-h is the base height. */
+img.spag-logo{display:block;--spag-h:calc(var(--spag-logo-h,48px) * var(--spag-logo-scale,1));height:var(--spag-h);width:calc(var(--spag-h) * var(--spag-logo-ratio,3));max-width:100%;object-fit:contain;object-position:center;margin:0 auto}
+.spag-align--left img.spag-logo{object-position:left center;margin:0}
+.spag-logo--text{display:block;font-weight:700;line-height:1.25;font-size:clamp(.85rem,calc(var(--spag-logo-h,48px) * .4),1.5rem);overflow-wrap:break-word;hyphens:none}
+
+/* Grid and cards: up to --spag-cols columns, fewer on small screens (2 at least for logos). */
+/* Logo grids wrap and centre the last row; cards use a regular grid. */
+.spag-wall--grid,.spag-wall--rows{display:flex;flex-wrap:wrap;gap:var(--spag-gap);--spag-basis:max(var(--spag-min,calc(var(--spag-logo-h,48px) * 2.6 + 24px)),calc((100% - (var(--spag-cols,4) - 1) * var(--spag-gap)) / var(--spag-cols,4)))}
+.spag-wall--grid>.spag-item,.spag-wall--rows>.spag-item{flex:0 0 var(--spag-basis);min-width:0;box-sizing:border-box}
+.spag-wall--grid>.spag-cta-card,.spag-wall--rows>.spag-cta-card{flex-basis:min(100%,calc(var(--spag-basis) * 2 + var(--spag-gap)))}
+.spag-align--center .spag-wall--grid{justify-content:center}
+.spag-wall--cards,.spag-wall--featured{display:grid;gap:var(--spag-gap);grid-template-columns:repeat(auto-fill,minmax(max(var(--spag-min,7rem),calc((100% - (var(--spag-cols,4) - 1) * var(--spag-gap)) / var(--spag-cols,4))),1fr))}
+.spag-wall--cards{--spag-min:15rem}
+.spag-wall--featured{--spag-cols:1;--spag-min:100%}
+.spag-wall--grid .spag-item,.spag-wall--rows .spag-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;min-height:calc(var(--spag-logo-h,48px) * 1.5);padding:12px 16px;text-align:center}
+.spag-align--left .spag-wall--grid .spag-item,.spag-align--left .spag-wall--rows .spag-item{align-items:flex-start;text-align:left}
+.spag-item__name{margin:0;font-weight:600;line-height:1.3}
+
+/* Tiles. */
+.spag-tile--border .spag-wall--grid .spag-item,.spag-tile--border .spag-wall--rows .spag-item,.spag-tile--border .spag-wall--cards .spag-item,.spag-tile--border .spag-wall--featured .spag-item{border:1px solid rgba(0,0,0,.12);border-radius:12px}
+.spag-tile--background .spag-wall--grid .spag-item,.spag-tile--background .spag-wall--rows .spag-item,.spag-tile--background .spag-wall--cards .spag-item,.spag-tile--background .spag-wall--featured .spag-item{background:rgba(0,0,0,.04);border-radius:12px}
+
+/* Strip: one row of logos that wraps. */
+.spag-wall--strip{display:flex;flex-wrap:wrap;align-items:center;gap:20px 40px}
+.spag-align--center .spag-wall--strip{justify-content:center}
+.spag-wall--strip .spag-item{display:flex;flex-direction:column;align-items:center;gap:.4em}
+
+/* Rows: tier name on the left, logos on the right. */
+.spag-walls--rows .spag-group{display:grid;grid-template-columns:minmax(8rem,1fr) 3fr;gap:24px;align-items:start;margin:0;padding:24px 0;border-top:1px solid rgba(0,0,0,.12)}
+.spag-walls--rows .spag-group:last-child{border-bottom:1px solid rgba(0,0,0,.12)}
+.spag-walls--rows .spag-group__head{margin:0;text-align:left}
+
+/* Cards: logo, optional name, description. */
+.spag-wall--cards .spag-item{display:flex;flex-direction:column;gap:12px;padding:20px}
+.spag-wall--cards .spag-item__logo{display:flex;align-items:center;min-height:calc(var(--spag-logo-h,44px) * 1.5)}
+.spag-align--center .spag-wall--cards .spag-item__logo{justify-content:center}
 .spag-item__body p{margin:0 0 .6em}
 .spag-item__body p:last-child{margin-bottom:0}
-.spag-wall--list{gap:6px 0}
-.spag-wall--list .spag-item:not(:last-child)::after{content:"\00b7";margin:0 .6em;opacity:.5}
-@media (max-width:640px){.spag-wall--spotlight .spag-item{flex-direction:column}}
+
+/* Featured: big logo left, description and button right. */
+.spag-wall--featured .spag-item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:32px;align-items:center;padding:28px}
+.spag-item__main{display:flex;flex-direction:column;gap:12px}
+.spag-item__more{margin:0}
+.spag-item__button{display:inline-block;padding:.55em 1.1em;border:1px solid currentColor;border-radius:8px;font-weight:600}
+
+/* Names only, in columns. */
+.spag-wall--list{columns:var(--spag-cols,3) 11rem;column-gap:24px}
+.spag-wall--list .spag-item{display:block;margin:0 0 .4em;break-inside:avoid}
+
+/* Tone. */
+.spag-tone--grey img.spag-logo{filter:grayscale(1);opacity:.75;transition:filter .15s ease,opacity .15s ease}
+.spag-tone--dim img.spag-logo{opacity:.6;transition:opacity .15s ease}
+.spag-tone--grey .spag-item:hover img.spag-logo,.spag-tone--grey a:focus-visible img.spag-logo,.spag-tone--dim .spag-item:hover img.spag-logo,.spag-tone--dim a:focus-visible img.spag-logo{filter:none;opacity:1}
+
+/* "Become a sponsor" card. */
+.spag-cta-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center;border:2px dashed currentColor;border-radius:12px;padding:1.25em;opacity:.85}
+.spag-cta-card p{margin:0}
+.spag-cta-card__title{font-weight:700}
+.spag-cta-card__text{font-size:.9em}
+.spag-cta-card__link{font-weight:600}
+.spag-wall--grid .spag-cta-card,.spag-wall--rows .spag-cta-card,.spag-wall--strip .spag-cta-card{font-size:.85em;padding:.75em 1em}
+
+@media (max-width:640px){
+	.spag-walls--rows .spag-group{grid-template-columns:1fr;gap:12px}
+	.spag-wall--featured .spag-item{grid-template-columns:1fr;gap:20px}
+}
