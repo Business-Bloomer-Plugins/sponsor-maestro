@@ -169,10 +169,12 @@ function spag_details_box( $post ) {
 		<label for="spag_url"><strong><?php esc_html_e( 'Website address', 'sponsor-maestro' ); ?></strong></label><br>
 		<input type="url" id="spag_url" name="spag_url" value="<?php echo esc_attr( $url ); ?>" class="widefat" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>">
 	</p>
+	<?php if ( spag_extra_link_label() ) : ?>
 	<p>
-		<label for="spag_x"><strong><?php esc_html_e( 'X (Twitter) handle', 'sponsor-maestro' ); ?></strong></label><br>
-		<input type="text" id="spag_x" name="spag_x" value="<?php echo esc_attr( get_post_meta( $post->ID, 'spag_x', true ) ); ?>" class="widefat" placeholder="@name">
+		<label for="spag_extra_url"><strong><?php echo esc_html( spag_extra_link_label() ); ?></strong></label><br>
+		<input type="url" id="spag_extra_url" name="spag_extra_url" value="<?php echo esc_attr( get_post_meta( $post->ID, 'spag_extra_url', true ) ); ?>" class="widefat" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>">
 	</p>
+	<?php endif; ?>
 	<p><strong><?php esc_html_e( 'Walls link to', 'sponsor-maestro' ); ?></strong></p>
 	<p>
 		<label><input type="radio" name="spag_link_to" value="url" <?php checked( $link_to, 'url' ); ?>> <?php esc_html_e( 'The website address', 'sponsor-maestro' ); ?></label>
@@ -283,13 +285,15 @@ function spag_review_box( $post ) {
 	$rows = array(
 		__( 'Company name', 'sponsor-maestro' ) => array( esc_html( $post->post_title ), esc_html( $p['name'] ) ),
 		__( 'Website address', 'sponsor-maestro' ) => array( esc_html( get_post_meta( $post->ID, 'spag_url', true ) ), esc_html( $p['url'] ) ),
-		__( 'X (Twitter) handle', 'sponsor-maestro' ) => array( esc_html( get_post_meta( $post->ID, 'spag_x', true ) ), esc_html( $p['x'] ?? '' ) ),
 		__( 'Description', 'sponsor-maestro' )  => array( wp_kses( wpautop( $post->post_content ), spag_desc_tags() ), wp_kses( wpautop( $p['description'] ), spag_desc_tags() ) ),
 		__( 'Logo', 'sponsor-maestro' )         => array(
 			get_the_post_thumbnail( $post, 'medium', array( 'style' => 'max-width:200px;height:auto' ) ),
 			! empty( $p['logo_id'] ) && (int) $p['logo_id'] !== (int) get_post_thumbnail_id( $post ) ? wp_get_attachment_image( $p['logo_id'], 'medium', false, array( 'style' => 'max-width:200px;height:auto' ) ) : '',
 		),
 	);
+	if ( spag_extra_link_label() ) {
+		$rows[ spag_extra_link_label() ] = array( esc_html( get_post_meta( $post->ID, 'spag_extra_url', true ) ), esc_html( $p['extra_url'] ?? '' ) );
+	}
 	$link = function ( $do ) use ( $post ) {
 		return wp_nonce_url( admin_url( 'admin-post.php?action=spag_review&do=' . $do . '&post=' . $post->ID ), 'spag_review_' . $post->ID );
 	};
@@ -424,6 +428,8 @@ function spag_edit_screen_js() {
 		}
 		var site = document.getElementById( 'spag_url' );
 		if ( site ) { site.addEventListener( 'blur', function () { spagHttps( site ); } ); }
+		var extra = document.getElementById( 'spag_extra_url' );
+		if ( extra ) { extra.addEventListener( 'blur', function () { spagHttps( extra ); } ); }
 		document.addEventListener( 'click', function ( e ) {
 			var copy = e.target.closest( '.spag-copy-url' );
 			if ( copy ) {
@@ -492,7 +498,9 @@ add_action(
 			return;
 		}
 		update_post_meta( $post_id, 'spag_url', spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_url'] ?? '' ) ) ) );
-		update_post_meta( $post_id, 'spag_x', spag_clean_x( sanitize_text_field( wp_unslash( $_POST['spag_x'] ?? '' ) ) ) );
+		if ( isset( $_POST['spag_extra_url'] ) ) {
+			update_post_meta( $post_id, 'spag_extra_url', spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_extra_url'] ) ) ) );
+		}
 		update_post_meta( $post_id, 'spag_link_to', 'page' === sanitize_key( wp_unslash( $_POST['spag_link_to'] ?? '' ) ) ? 'page' : 'url' );
 		update_post_meta( $post_id, 'spag_page_id', absint( $_POST['spag_page_id'] ?? 0 ) );
 		if ( 'custom' === sanitize_key( wp_unslash( $_POST['spag_link_mode'] ?? '' ) ) ) {
@@ -1065,6 +1073,13 @@ function spag_settings_page() {
 				<tr><th><label for="spag_max_logo_kb"><?php esc_html_e( 'Max logo size (KB)', 'sponsor-maestro' ); ?></label></th><td>
 					<input type="number" min="50" step="1" id="spag_max_logo_kb" name="spag_settings[max_logo_kb]" value="<?php echo (int) $s['max_logo_kb']; ?>" class="small-text">
 					<p class="description"><?php esc_html_e( 'For logos sent through the sponsor form or imported from a URL. 1024 KB = 1 MB.', 'sponsor-maestro' ); ?></p>
+				</td></tr>
+				<tr><th><?php esc_html_e( 'Extra link field', 'sponsor-maestro' ); ?></th><td>
+					<input type="hidden" name="spag_settings[extra_link]" value="0">
+					<label><input type="checkbox" name="spag_settings[extra_link]" value="1" <?php checked( ! empty( $s['extra_link'] ) ); ?>> <?php esc_html_e( 'Ask sponsors for one more link, for example their X, LinkedIn or Instagram profile', 'sponsor-maestro' ); ?></label>
+					<p><label for="spag_extra_label"><?php esc_html_e( 'Field name', 'sponsor-maestro' ); ?></label><br>
+					<input type="text" id="spag_extra_label" name="spag_settings[extra_label]" value="<?php echo esc_attr( $s['extra_label'] ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Social profile', 'sponsor-maestro' ); ?>"></p>
+					<p class="description"><?php esc_html_e( 'Optional for sponsors. It takes a web address starting with https://, shows on the sponsor edit screen and the sponsor form, and is available to AI tools.', 'sponsor-maestro' ); ?></p>
 				</td></tr>
 			</table>
 			<p><?php

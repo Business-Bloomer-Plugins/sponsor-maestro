@@ -35,7 +35,7 @@ function spag_ability_sponsor( $id ) {
 		'name'      => $post->post_title,
 		'description' => $post->post_content,
 		'url'       => (string) get_post_meta( $post->ID, 'spag_url', true ),
-		'x'         => (string) get_post_meta( $post->ID, 'spag_x', true ),
+		'extra_url' => (string) get_post_meta( $post->ID, 'spag_extra_url', true ),
 		'link_to'   => get_post_meta( $post->ID, 'spag_link_to', true ) ?: 'url',
 		'page_id'   => (int) get_post_meta( $post->ID, 'spag_page_id', true ),
 		'status'    => spag_get_status( $post->ID ),
@@ -149,7 +149,7 @@ function spag_register_abilities() {
 								'name'     => array( 'type' => 'string', 'description' => 'Company name.' ),
 								'description' => array( 'type' => 'string', 'description' => 'Description shown on walls. HTML allowed: strong, em, a, p.' . ( spag_word_limit() ? ' Max ' . spag_word_limit() . ' words.' : '' ) ),
 								'url'      => array( 'type' => 'string', 'description' => 'Website address. Saved as https.' ),
-								'x'        => array( 'type' => 'string', 'description' => 'X (Twitter) handle, @name or profile address. Empty clears it.' ),
+								'extra_url' => array( 'type' => 'string', 'description' => 'Extra link (the site names it in settings, e.g. an X or LinkedIn profile). https only. Empty clears it.' ),
 								'link_to'  => array(
 									'type'        => 'string',
 									'enum'        => array( 'url', 'page' ),
@@ -512,6 +512,8 @@ function spag_register_abilities() {
 					'show_desc'       => array( 'type' => 'boolean' ),
 					'word_limit'      => array( 'type' => 'integer', 'description' => '0 = no limit.' ),
 					'max_logo_kb'     => array( 'type' => 'integer' ),
+					'extra_link'      => array( 'type' => 'boolean', 'description' => 'Ask sponsors for one extra link (e.g. a social profile).' ),
+					'extra_label'     => array( 'type' => 'string', 'description' => 'Name of the extra link field, e.g. "X profile".' ),
 					'template'        => array(
 						'type' => 'string',
 						'enum' => array_keys( spag_templates() ),
@@ -607,8 +609,8 @@ function spag_ability_save_sponsors( $input ) {
 		if ( isset( $s['url'] ) ) {
 			update_post_meta( $id, 'spag_url', spag_clean_url( $s['url'] ) );
 		}
-		if ( isset( $s['x'] ) ) {
-			update_post_meta( $id, 'spag_x', spag_clean_x( $s['x'] ) );
+		if ( isset( $s['extra_url'] ) ) {
+			update_post_meta( $id, 'spag_extra_url', spag_clean_url( $s['extra_url'] ) );
 		}
 		if ( isset( $s['link_to'] ) ) {
 			update_post_meta( $id, 'spag_link_to', 'page' === $s['link_to'] ? 'page' : 'url' );

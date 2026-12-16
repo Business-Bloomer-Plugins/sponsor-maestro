@@ -103,8 +103,8 @@ function spag_approve_pending( $sponsor_id ) {
 		)
 	);
 	update_post_meta( $sponsor_id, 'spag_url', $p['url'] );
-	if ( isset( $p['x'] ) ) {
-		update_post_meta( $sponsor_id, 'spag_x', $p['x'] );
+	if ( isset( $p['extra_url'] ) ) {
+		update_post_meta( $sponsor_id, 'spag_extra_url', $p['extra_url'] );
 	}
 	if ( ! empty( $p['logo_id'] ) ) {
 		set_post_thumbnail( $sponsor_id, (int) $p['logo_id'] );
@@ -154,8 +154,13 @@ function spag_handle_form( $sponsor_id ) {
 	$name = sanitize_text_field( wp_unslash( $_POST['spag_name'] ?? '' ) );
 	$desc = wp_kses( wp_unslash( $_POST['spag_description'] ?? '' ), spag_desc_tags() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_kses.
 	$url  = spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_website'] ?? '' ) ) );
-	$x    = spag_clean_x( sanitize_text_field( wp_unslash( $_POST['spag_x'] ?? '' ) ) );
+	$extra_raw = sanitize_text_field( wp_unslash( $_POST['spag_extra_url'] ?? '' ) );
+	$extra     = spag_clean_url( $extra_raw );
 	// phpcs:enable
+	if ( spag_extra_link_label() && '' !== $extra_raw && '' === $extra ) {
+		/* translators: %s: field name, e.g. X profile */
+		return new WP_Error( 'spag_extra', sprintf( __( 'Please check the %s address. It should start with https://', 'sponsor-maestro' ), spag_extra_link_label() ) );
+	}
 	if ( '' === $name ) {
 		return new WP_Error( 'spag_name', __( 'Please enter your company name.', 'sponsor-maestro' ) );
 	}
@@ -198,7 +203,7 @@ function spag_handle_form( $sponsor_id ) {
 		'name'        => $name,
 		'description' => $desc,
 		'url'         => $url,
-		'x'           => $x,
+		'extra_url'   => spag_extra_link_label() ? $extra : get_post_meta( $sponsor_id, 'spag_extra_url', true ),
 		'logo_id'     => $logo,
 		'submitted'   => time(),
 	);
@@ -302,7 +307,7 @@ function spag_form_html( $id, $result ) {
 	$name = $pending['name'] ?? $post->post_title;
 	$desc = $pending['description'] ?? $post->post_content;
 	$url  = $pending['url'] ?? get_post_meta( $id, 'spag_url', true );
-	$x    = $pending['x'] ?? get_post_meta( $id, 'spag_x', true );
+	$extra = $pending['extra_url'] ?? get_post_meta( $id, 'spag_extra_url', true );
 	$logo = ! empty( $pending['logo_id'] ) ? (int) $pending['logo_id'] : (int) get_post_thumbnail_id( $id );
 	$tier = spag_sponsor_tier( $id );
 	$hint = spag_logo_hint( $tier ? spag_tier_data( get_term_by( 'slug', $tier, 'spag_tier' ) ) : array() );
@@ -312,7 +317,7 @@ function spag_form_html( $id, $result ) {
 		$name = sanitize_text_field( wp_unslash( $_POST['spag_name'] ?? $name ) );
 		$desc = wp_kses( wp_unslash( $_POST['spag_description'] ?? $desc ), spag_desc_tags() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_kses.
 		$url  = sanitize_text_field( wp_unslash( $_POST['spag_website'] ?? $url ) );
-		$x    = sanitize_text_field( wp_unslash( $_POST['spag_x'] ?? $x ) );
+		$extra = sanitize_text_field( wp_unslash( $_POST['spag_extra_url'] ?? $extra ) );
 		// phpcs:enable
 	}
 	?>
@@ -343,10 +348,12 @@ function spag_form_html( $id, $result ) {
 				<label for="spag_website"><strong><?php esc_html_e( 'Website address', 'sponsor-maestro' ); ?></strong></label><br>
 				<input type="url" id="spag_website" name="spag_website" value="<?php echo esc_attr( $url ); ?>" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>" required style="width:100%">
 			</p>
+			<?php if ( spag_extra_link_label() ) : ?>
 			<p>
-				<label for="spag_x"><strong><?php esc_html_e( 'X (Twitter) handle', 'sponsor-maestro' ); ?></strong> <?php esc_html_e( '(optional, so we can mention you)', 'sponsor-maestro' ); ?></label><br>
-				<input type="text" id="spag_x" name="spag_x" value="<?php echo esc_attr( $x ); ?>" placeholder="@name" style="width:100%">
+				<label for="spag_extra_url"><strong><?php echo esc_html( spag_extra_link_label() ); ?></strong> <?php esc_html_e( '(optional)', 'sponsor-maestro' ); ?></label><br>
+				<input type="url" id="spag_extra_url" name="spag_extra_url" value="<?php echo esc_attr( $extra ); ?>" placeholder="https://" pattern="https://.+" title="<?php esc_attr_e( 'Starts with https://', 'sponsor-maestro' ); ?>" style="width:100%">
 			</p>
+			<?php endif; ?>
 			<div>
 				<label for="spag_description"><strong><?php esc_html_e( 'Description', 'sponsor-maestro' ); ?></strong></label>
 				<?php if ( spag_word_limit() ) : ?>
@@ -393,6 +400,11 @@ function spag_form_html( $id, $result ) {
 	}
 	document.getElementById( 'spag_website' ).addEventListener( 'blur', function () { spagHttps( this ); } );
 	document.querySelector( '.spag-form__form' ).addEventListener( 'submit', function () { spagHttps( document.getElementById( 'spag_website' ) ); }, true );
+	var spagExtra = document.getElementById( 'spag_extra_url' );
+	if ( spagExtra ) {
+		spagExtra.addEventListener( 'blur', function () { spagHttps( this ); } );
+		document.querySelector( '.spag-form__form' ).addEventListener( 'submit', function () { spagHttps( spagExtra ); }, true );
+	}
 	// Word counter for the description.
 	( function () {
 		var out = document.querySelector( '.spag-words' );

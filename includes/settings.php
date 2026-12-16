@@ -24,6 +24,8 @@ function spag_default_settings() {
 		'word_limit'      => 0,
 		'page'            => 0,
 		'slug'            => 'sponsors',
+		'extra_link'      => 0,
+		'extra_label'     => '',
 	);
 }
 
@@ -56,19 +58,16 @@ function spag_page_base() {
 }
 
 /**
- * Clean an X (Twitter) handle. Returns "@name" or an empty string.
+ * Label of the optional extra link field (e.g. "X profile"), or "" when the field is off.
  *
- * @param string $value Handle or profile address.
  * @return string
  */
-function spag_clean_x( $value ) {
-	$value = trim( (string) $value );
-	// Accept @name, name, or an x.com / twitter.com profile address.
-	if ( preg_match( '#(?:x|twitter)\.com/(?:\#!/)?@?([A-Za-z0-9_]{1,15})#i', $value, $m ) ) {
-		$value = $m[1];
+function spag_extra_link_label() {
+	if ( ! spag_setting( 'extra_link' ) ) {
+		return '';
 	}
-	$value = ltrim( $value, '@' );
-	return preg_match( '/^[A-Za-z0-9_]{1,15}$/', $value ) ? '@' . $value : '';
+	$label = trim( (string) spag_setting( 'extra_label' ) );
+	return '' !== $label ? $label : __( 'Social profile', 'sponsor-maestro' );
 }
 
 /**
@@ -210,5 +209,7 @@ function spag_sanitize_settings( $in ) {
 		'slug'            => sanitize_title( (string) $get( 'slug' ) ) ? sanitize_title( (string) $get( 'slug' ) ) : 'sponsors',
 		'template'        => array_key_exists( $template, spag_templates() ) ? $template : 'grid',
 		'sort'            => in_array( $sort, array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $sort : 'tier',
+		'extra_link'      => empty( $get( 'extra_link' ) ) ? 0 : 1,
+		'extra_label'     => sanitize_text_field( (string) $get( 'extra_label' ) ),
 	);
 }

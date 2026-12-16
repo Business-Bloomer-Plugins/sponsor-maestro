@@ -117,12 +117,12 @@ function spag_register_content() {
 
 	register_post_meta(
 		'spag_sponsor',
-		'spag_x',
+		'spag_extra_url',
 		array(
 			'type'              => 'string',
 			'single'            => true,
 			'show_in_rest'      => true,
-			'sanitize_callback' => 'spag_clean_x',
+			'sanitize_callback' => 'spag_clean_url',
 			'auth_callback'     => $auth,
 		)
 	);
