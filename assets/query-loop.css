@@ -1,4 +1,16 @@
 /* Sponsor logos in Query Loops: every logo gets the same visual weight, whatever its shape. */
-.wp-block-post-featured-image.spag-logo-balanced{display:flex;align-items:center;aspect-ratio:auto!important;height:auto}
-.spag-logo-balanced a{display:flex;align-items:center;max-width:100%}
+.spag-logo-balanced{display:flex;align-items:center;justify-content:flex-start}
+.wp-block-post-featured-image.spag-logo-balanced{aspect-ratio:auto!important;height:auto;width:auto;max-width:100%}
+.spag-logo-balanced>figure{display:flex;justify-content:inherit;width:100%;margin:0}
+.spag-logo-balanced a{display:flex;align-items:center;justify-content:inherit;max-width:100%}
 .spag-logo-balanced img{aspect-ratio:auto!important;--spag-h:calc(var(--spag-logo-h,40px) * var(--spag-logo-scale,1));width:calc(var(--spag-h) * var(--spag-logo-ratio,3))!important;max-width:100%;height:var(--spag-h)!important;object-fit:contain;object-position:left center}
+
+/* Alignment from the block toolbar. */
+.spag-logo-balanced.aligncenter{justify-content:center;margin-left:auto;margin-right:auto;width:100%}
+.spag-logo-balanced.aligncenter img{object-position:center}
+.spag-logo-balanced.alignright{justify-content:flex-end;float:none;margin-left:auto;width:100%}
+.spag-logo-balanced.alignright img{object-position:right center}
+
+/* "Greyscale" block style: logos turn to colour on hover. */
+.is-style-spag-greyscale img{filter:grayscale(1);opacity:.75;transition:filter .15s ease,opacity .15s ease}
+.wp-block-post:hover .is-style-spag-greyscale img,.is-style-spag-greyscale a:focus-visible img{filter:none;opacity:1}

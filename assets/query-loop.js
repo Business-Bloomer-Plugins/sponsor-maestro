@@ -140,7 +140,7 @@
 			return el(
 				'div',
 				{
-					className: 'spag-logo-balanced',
+					className: 'spag-logo-balanced' + ( props.attributes.align ? ' align' + props.attributes.align : '' ),
 					style: {
 						'--spag-logo-scale': Math.min( 1.5, Math.sqrt( 3 / ratio ) ).toFixed( 3 ),
 						'--spag-logo-ratio': ratio.toFixed( 3 ),

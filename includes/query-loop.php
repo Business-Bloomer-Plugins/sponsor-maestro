@@ -188,7 +188,8 @@ function spag_sponsor_logo_balance( $content, $block, $instance ) {
 add_action( 'init', 'spag_query_loop_styles' );
 
 /**
- * Logo sizing styles, loaded only where a Featured Image block is used.
+ * Logo sizing styles, loaded only where a Featured Image block is used, and a
+ * Greyscale style for the Featured Image block (colour comes back on hover).
  */
 function spag_query_loop_styles() {
 	wp_enqueue_block_style(
@@ -198,6 +199,13 @@ function spag_query_loop_styles() {
 			'src'    => SPAG_URL . 'assets/query-loop.css',
 			'path'   => SPAG_DIR . 'assets/query-loop.css',
 			'ver'    => SPAG_VERSION,
+		)
+	);
+	register_block_style(
+		'core/post-featured-image',
+		array(
+			'name'  => 'spag-greyscale',
+			'label' => __( 'Greyscale', 'sponsorship-agent' ),
 		)
 	);
 }
