@@ -1082,6 +1082,17 @@ function spag_settings_page() {
 					<p class="description"><?php esc_html_e( 'Optional for sponsors. It takes a web address starting with https://, shows on the sponsor edit screen and the sponsor form, and is available to AI tools.', 'sponsor-maestro' ); ?></p>
 				</td></tr>
 			</table>
+			<h2><?php esc_html_e( 'Expiry reminders', 'sponsor-maestro' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr><th><label for="spag_reminder_days"><?php esc_html_e( 'Remind me', 'sponsor-maestro' ); ?></label></th><td>
+					<input type="number" min="0" max="365" id="spag_reminder_days" name="spag_settings[reminder_days]" value="<?php echo (int) $s['reminder_days']; ?>" class="small-text"> <?php esc_html_e( 'days before a sponsor ends', 'sponsor-maestro' ); ?>
+					<p class="description"><?php esc_html_e( 'One email a day at most, listing sponsors with an end date in that window. Each sponsor is listed once per end date. 0 = off.', 'sponsor-maestro' ); ?></p>
+				</td></tr>
+				<tr><th><label for="spag_reminder_to"><?php esc_html_e( 'Send to', 'sponsor-maestro' ); ?></label></th><td>
+					<input type="email" id="spag_reminder_to" name="spag_settings[reminder_to]" value="<?php echo esc_attr( $s['reminder_to'] ); ?>" class="regular-text" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>">
+					<p class="description"><?php esc_html_e( 'Leave empty to use the site admin email.', 'sponsor-maestro' ); ?></p>
+				</td></tr>
+			</table>
 			<p><?php
 			printf(
 				/* translators: %s: link to Settings > Permalinks */

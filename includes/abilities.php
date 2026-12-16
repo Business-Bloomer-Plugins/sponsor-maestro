@@ -514,6 +514,8 @@ function spag_register_abilities() {
 					'max_logo_kb'     => array( 'type' => 'integer' ),
 					'extra_link'      => array( 'type' => 'boolean', 'description' => 'Ask sponsors for one extra link (e.g. a social profile).' ),
 					'extra_label'     => array( 'type' => 'string', 'description' => 'Name of the extra link field, e.g. "X profile".' ),
+					'reminder_days'   => array( 'type' => 'integer', 'description' => 'Email the admin this many days before a sponsor ends. 0 = off.' ),
+					'reminder_to'     => array( 'type' => 'string', 'description' => 'Reminder email address. Empty = site admin email.' ),
 					'template'        => array(
 						'type' => 'string',
 						'enum' => array_keys( spag_templates() ),

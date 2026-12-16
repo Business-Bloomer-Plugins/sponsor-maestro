@@ -26,6 +26,8 @@ function spag_default_settings() {
 		'slug'            => 'sponsors',
 		'extra_link'      => 0,
 		'extra_label'     => '',
+		'reminder_days'   => 7,
+		'reminder_to'     => '',
 	);
 }
 
@@ -211,5 +213,7 @@ function spag_sanitize_settings( $in ) {
 		'sort'            => in_array( $sort, array( 'tier', 'manual', 'name', 'random', 'newest' ), true ) ? $sort : 'tier',
 		'extra_link'      => empty( $get( 'extra_link' ) ) ? 0 : 1,
 		'extra_label'     => sanitize_text_field( (string) $get( 'extra_label' ) ),
+		'reminder_days'   => min( 365, absint( $get( 'reminder_days' ) ) ),
+		'reminder_to'     => is_email( (string) $get( 'reminder_to' ) ) ? sanitize_email( (string) $get( 'reminder_to' ) ) : '',
 	);
 }

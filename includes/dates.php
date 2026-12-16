@@ -455,6 +455,95 @@ function spag_daily_sync() {
 			}
 		}
 	}
+	spag_send_expiry_reminders( $ids );
+}
+
+/**
+ * Sponsors that end within the reminder window and were not reminded yet for
+ * that end date. A renewal moves the end date, so the next reminder comes again.
+ *
+ * @param int[] $ids Sponsor IDs.
+ * @return array Sponsor ID => days left.
+ */
+function spag_expiring_sponsors( $ids ) {
+	$days = absint( spag_setting( 'reminder_days' ) );
+	if ( ! $days ) {
+		return array();
+	}
+	$today = spag_today();
+	$out   = array();
+	foreach ( $ids as $id ) {
+		if ( 'active' !== spag_status_key( $id ) ) {
+			continue;
+		}
+		$end = spag_get_dates( $id )['end'];
+		if ( ! $end || get_post_meta( $id, 'spag_reminded', true ) === $end ) {
+			continue;
+		}
+		$left = (int) round( ( strtotime( $end ) - strtotime( $today ) ) / DAY_IN_SECONDS );
+		if ( $left >= 0 && $left <= $days ) {
+			$out[ $id ] = $left;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Email the admin one list of sponsors about to expire, then fire
+ * spag_sponsor_expiring for each (Pro uses it to email the sponsor).
+ *
+ * @param int[] $ids Sponsor IDs.
+ */
+function spag_send_expiry_reminders( $ids ) {
+	$expiring = spag_expiring_sponsors( $ids );
+	if ( ! $expiring ) {
+		return;
+	}
+	asort( $expiring );
+	$to    = spag_setting( 'reminder_to' );
+	$to    = is_email( $to ) ? $to : get_option( 'admin_email' );
+	$lines = array();
+	foreach ( $expiring as $id => $left ) {
+		$end     = spag_get_dates( $id )['end'];
+		$when    = date_i18n( get_option( 'date_format' ), strtotime( $end ) );
+		$lines[] = sprintf(
+			/* translators: 1: sponsor name, 2: date, 3: days left, 4: edit link */
+			_n( '- %1$s: ends %2$s (%3$d day left)', '- %1$s: ends %2$s (%3$d days left)', $left, 'sponsor-maestro' ),
+			get_the_title( $id ),
+			$when,
+			$left
+		) . "\n  " . admin_url( 'post.php?post=' . $id . '&action=edit' );
+	}
+	$subject = sprintf(
+		/* translators: 1: site name, 2: number of sponsors */
+		_n( '[%1$s] %2$d sponsor is about to expire', '[%1$s] %2$d sponsors are about to expire', count( $expiring ), 'sponsor-maestro' ),
+		wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+		count( $expiring )
+	);
+	$body = __( 'These sponsors stop showing on your walls after their end date:', 'sponsor-maestro' ) . "\n\n"
+		. implode( "\n\n", $lines ) . "\n\n"
+		. __( 'To keep one, renew it or move its end date. To stop these emails, go to Sponsors > Settings.', 'sponsor-maestro' );
+	/**
+	 * Filter the admin expiry reminder before it is sent.
+	 *
+	 * @param array $email    Keys: to, subject, body.
+	 * @param array $expiring Sponsor ID => days left.
+	 */
+	$email = apply_filters( 'spag_expiry_reminder_email', compact( 'to', 'subject', 'body' ), $expiring );
+	if ( $email && wp_mail( $email['to'], $email['subject'], $email['body'] ) ) {
+		foreach ( $expiring as $id => $left ) {
+			update_post_meta( $id, 'spag_reminded', spag_get_dates( $id )['end'] );
+		}
+	}
+	foreach ( $expiring as $id => $left ) {
+		/**
+		 * A sponsor ends within the reminder window (fires once per end date).
+		 *
+		 * @param int $id   Sponsor ID.
+		 * @param int $left Days left.
+		 */
+		do_action( 'spag_sponsor_expiring', $id, $left );
+	}
 }
 
 /**
