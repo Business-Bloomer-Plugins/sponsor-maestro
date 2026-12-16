@@ -150,7 +150,7 @@ function spag_handle_form( $sponsor_id ) {
 	// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified by the caller.
 	$name = sanitize_text_field( wp_unslash( $_POST['spag_name'] ?? '' ) );
 	$desc = wp_kses( wp_unslash( $_POST['spag_description'] ?? '' ), spag_desc_tags() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_kses.
-	$url  = spag_clean_url( wp_unslash( $_POST['spag_website'] ?? '' ) );
+	$url  = spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_website'] ?? '' ) ) );
 	// phpcs:enable
 	if ( '' === $name ) {
 		return new WP_Error( 'spag_name', __( 'Please enter your company name.', 'sponsorship-agent' ) );
@@ -227,7 +227,7 @@ add_action(
 		add_filter( 'wp_robots', 'wp_robots_no_robots' );
 
 		$result = null;
-		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		if ( 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
 			$result = isset( $_POST['spag_form_nonce'] ) && wp_verify_nonce( sanitize_key( $_POST['spag_form_nonce'] ), 'spag_form_' . $id )
 				? spag_handle_form( $id )
 				: new WP_Error( 'spag_nonce', __( 'The form expired. Please try again.', 'sponsorship-agent' ) );
@@ -309,7 +309,11 @@ function spag_form_html( $id, $result ) {
 		// phpcs:enable
 	}
 	?>
-	<style>.spag-form input[type=text],.spag-form input[type=url]{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;border:1px solid #c3c4c7;border-radius:4px;background:#fff}.spag-form label strong{display:inline-block;margin-bottom:4px}</style>
+	<?php
+	wp_register_style( 'spag-form', false, array(), SPAG_VERSION );
+	wp_enqueue_style( 'spag-form' );
+	wp_add_inline_style( 'spag-form', '.spag-form input[type=text],.spag-form input[type=url]{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;border:1px solid #c3c4c7;border-radius:4px;background:#fff}.spag-form label strong{display:inline-block;margin-bottom:4px}' );
+	?>
 	<div class="spag-form" style="max-width:640px;margin:0 auto">
 		<h1><?php esc_html_e( 'Your sponsor details', 'sponsorship-agent' ); ?></h1>
 		<?php if ( true === $result ) : ?>
@@ -369,7 +373,7 @@ function spag_form_html( $id, $result ) {
 			<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Send for review', 'sponsorship-agent' ); ?></button></p>
 		</form>
 	</div>
-	<script>
+	<?php ob_start(); ?>
 	// Website address: add https:// when missing, upgrade http://.
 	function spagHttps( el ) {
 		var v = el.value.trim();
@@ -444,6 +448,6 @@ function spag_form_html( $id, $result ) {
 			img.src = URL.createObjectURL( new Blob( [ new XMLSerializer().serializeToString( svg ) ], { type: 'image/svg+xml' } ) );
 		} );
 	} );
-	</script>
+	<?php wp_print_inline_script_tag( (string) ob_get_clean() ); ?>
 	<?php
 }

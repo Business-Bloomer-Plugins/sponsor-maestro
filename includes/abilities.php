@@ -451,7 +451,6 @@ function spag_register_abilities() {
 							'post_status'    => 'any',
 							'fields'         => 'ids',
 							'posts_per_page' => 1,
-							'post__not_in'   => array( $id ),
 							'meta_key'       => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-off lookup on delete.
 							'meta_value'     => $logo, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-off lookup on delete.
 						)

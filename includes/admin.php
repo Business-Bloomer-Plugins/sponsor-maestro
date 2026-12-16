@@ -326,7 +326,7 @@ add_action(
 		if ( 'spag_sponsor' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'sponsorship-agent' ) );
 		}
-		if ( 'approve' === ( $_GET['do'] ?? '' ) ) {
+		if ( 'approve' === sanitize_key( wp_unslash( $_GET['do'] ?? '' ) ) ) {
 			spag_approve_pending( $id );
 		} else {
 			spag_discard_pending( $id );
@@ -354,7 +354,7 @@ function spag_edit_screen_js() {
 		return;
 	}
 	?>
-	<script>
+	<?php ob_start(); ?>
 	( function () {
 		function sync() {
 			document.querySelectorAll( '.spag-when' ).forEach( function ( box ) {
@@ -473,7 +473,7 @@ function spag_edit_screen_js() {
 			} );
 		} );
 	} )();
-	</script>
+	<?php wp_print_inline_script_tag( (string) ob_get_clean() ); ?>
 	<?php
 }
 
@@ -486,10 +486,10 @@ add_action(
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
-		update_post_meta( $post_id, 'spag_url', spag_clean_url( wp_unslash( $_POST['spag_url'] ?? '' ) ) );
-		update_post_meta( $post_id, 'spag_link_to', 'page' === ( $_POST['spag_link_to'] ?? '' ) ? 'page' : 'url' );
+		update_post_meta( $post_id, 'spag_url', spag_clean_url( sanitize_text_field( wp_unslash( $_POST['spag_url'] ?? '' ) ) ) );
+		update_post_meta( $post_id, 'spag_link_to', 'page' === sanitize_key( wp_unslash( $_POST['spag_link_to'] ?? '' ) ) ? 'page' : 'url' );
 		update_post_meta( $post_id, 'spag_page_id', absint( $_POST['spag_page_id'] ?? 0 ) );
-		if ( 'custom' === ( $_POST['spag_link_mode'] ?? '' ) ) {
+		if ( 'custom' === sanitize_key( wp_unslash( $_POST['spag_link_mode'] ?? '' ) ) ) {
 			$rel = spag_clean_rel( array_map( 'sanitize_key', (array) wp_unslash( $_POST['spag_link_rel'] ?? array() ) ) );
 			// Store "dofollow" for an empty rel so the override is not mistaken for "use the default".
 			update_post_meta( $post_id, 'spag_link_rel', $rel ? implode( ' ', $rel ) : 'dofollow' );
@@ -628,9 +628,11 @@ add_action(
 );
 
 add_action(
-	'admin_head',
+	'admin_enqueue_scripts',
 	function () {
-		echo '<style>.spag-status{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;line-height:1.6;font-weight:600}.spag-status--active{background:#edfaef;color:#007017}.spag-status--hidden{background:#f0f0f1;color:#646970}.spag-why{font-size:12px;color:#646970}.spag-status--review{background:#fcf9e8;color:#8a6d00;margin-top:4px}.column-spag_logo{width:150px}.column-spag_logo img{display:block;max-height:40px!important;max-width:120px!important;width:auto!important;height:auto!important}.taxonomy-spag_tier .term-parent-wrap{display:none}</style>';
+		wp_register_style( 'spag-admin', false, array(), SPAG_VERSION );
+		wp_enqueue_style( 'spag-admin' );
+		wp_add_inline_style( 'spag-admin', '.spag-status{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;line-height:1.6;font-weight:600}.spag-status--active{background:#edfaef;color:#007017}.spag-status--hidden{background:#f0f0f1;color:#646970}.spag-why{font-size:12px;color:#646970}.spag-status--review{background:#fcf9e8;color:#8a6d00;margin-top:4px}.column-spag_logo{width:150px}.column-spag_logo img{display:block;max-height:40px!important;max-width:120px!important;width:auto!important;height:auto!important}.taxonomy-spag_tier .term-parent-wrap{display:none}' );
 	}
 );
 
@@ -855,7 +857,7 @@ function spag_save_tier( $term_id ) {
 			update_term_meta( $term_id, $key, absint( $_POST[ $key ] ) );
 		}
 	}
-	update_term_meta( $term_id, 'spag_period', 'year' === ( $_POST['spag_period'] ?? '' ) ? 'year' : 'month' );
+	update_term_meta( $term_id, 'spag_period', 'year' === sanitize_key( wp_unslash( $_POST['spag_period'] ?? '' ) ) ? 'year' : 'month' );
 	$shape = sanitize_key( $_POST['spag_logo_shape'] ?? 'free' );
 	update_term_meta( $term_id, 'spag_logo_shape', isset( spag_logo_shapes()[ $shape ] ) ? $shape : 'free' );
 }
@@ -1229,7 +1231,7 @@ function spag_display_page() {
 			</div>
 		<?php endif; ?>
 	</div>
-	<script>
+	<?php ob_start(); ?>
 	document.querySelectorAll( '.spag-copy' ).forEach( function ( b ) {
 		b.addEventListener( 'click', function () {
 			var t = b.closest( 'div' ).querySelector( 'textarea, input' );
@@ -1240,7 +1242,7 @@ function spag_display_page() {
 			} );
 		} );
 	} );
-	</script>
+	<?php wp_print_inline_script_tag( (string) ob_get_clean() ); ?>
 	<?php
 }
 
@@ -1272,7 +1274,7 @@ function spag_link_fields( $rel_name, $tab_name, $rel, $new_tab ) {
 	if ( ! $js ) {
 		$js = true;
 		?>
-		<script>
+		<?php ob_start(); ?>
 		document.addEventListener( 'change', function ( e ) {
 			var box = e.target.closest( '.spag-rel' );
 			if ( ! box || ! e.target.checked ) {
@@ -1286,7 +1288,7 @@ function spag_link_fields( $rel_name, $tab_name, $rel, $new_tab ) {
 				}
 			} );
 		} );
-		</script>
+		<?php wp_print_inline_script_tag( (string) ob_get_clean() ); ?>
 		<?php
 	}
 }

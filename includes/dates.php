@@ -214,6 +214,7 @@ function spag_tier_availability( $tier_slug, $date = '' ) {
 		return array();
 	}
 	$data  = spag_tier_data( $tier );
+	$date  = spag_clean_date( (string) $date );
 	$date  = $date ? $date : spag_today();
 	$ts    = strtotime( $date );
 	$start = 'year' === $data['period'] ? gmdate( 'Y-01-01', $ts ) : gmdate( 'Y-m-01', $ts );
@@ -447,7 +448,11 @@ function spag_daily_sync() {
 			 *
 			 * @param int $id Sponsor ID.
 			 */
-			do_action( $now ? 'spag_sponsor_started' : 'spag_sponsor_expired', $id );
+			if ( $now ) {
+				do_action( 'spag_sponsor_started', $id );
+			} else {
+				do_action( 'spag_sponsor_expired', $id );
+			}
 		}
 	}
 }
