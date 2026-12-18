@@ -485,7 +485,13 @@ function spag_expiring_sponsors( $ids ) {
 			$out[ $id ] = $left;
 		}
 	}
-	return $out;
+	/**
+	 * Filter the sponsors the admin is reminded about, e.g. to leave out
+	 * the ones that renew by themselves.
+	 *
+	 * @param array $out Sponsor ID => days left.
+	 */
+	return (array) apply_filters( 'spag_expiring_sponsors', $out );
 }
 
 /**
@@ -536,6 +542,12 @@ function spag_send_expiry_reminders( $ids ) {
 		}
 	}
 	foreach ( $expiring as $id => $left ) {
+		// Kept apart from the email: if sending fails it is tried again, but this still fires once.
+		$end = spag_get_dates( $id )['end'];
+		if ( get_post_meta( $id, 'spag_warned', true ) === $end ) {
+			continue;
+		}
+		update_post_meta( $id, 'spag_warned', $end );
 		/**
 		 * A sponsor ends within the reminder window (fires once per end date).
 		 *
