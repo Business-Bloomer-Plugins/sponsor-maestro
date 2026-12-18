@@ -4,7 +4,7 @@ Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.14
+Stable tag: 0.9.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,5 +57,5 @@ Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, 
 
 == Changelog ==
 
-= 0.9.14 =
+= 0.9.15 =
 * First release.

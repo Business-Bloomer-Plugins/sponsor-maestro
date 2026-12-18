@@ -110,7 +110,7 @@ add_filter( 'render_block_core/post-featured-image', 'spag_sponsor_block_link', 
 
 /**
  * Sponsor links in Title and Featured Image blocks get the sponsor's link settings
- * (rel and new tab). A rel typed in the block itself wins.
+ * (rel and new tab) and its ID (data-sponsor). A rel typed in the block itself wins.
  *
  * @param string   $content  Block HTML.
  * @param array    $block    Parsed block.
@@ -127,14 +127,15 @@ function spag_sponsor_block_link( $content, $block, $instance ) {
 		// No website: show the logo or name without a link.
 		return preg_replace( '#<a\b[^>]*>(.*?)</a>#is', '$1', $content );
 	}
-	if ( $internal ) {
-		return $content;
-	}
-	$link = spag_link_settings( $post_id );
 	$tags = new WP_HTML_Tag_Processor( $content );
 	if ( ! $tags->next_tag( 'a' ) ) {
 		return $content;
 	}
+	$tags->set_attribute( 'data-sponsor', (string) $post_id );
+	if ( $internal ) {
+		return $tags->get_updated_html();
+	}
+	$link = spag_link_settings( $post_id );
 	if ( '' === trim( (string) ( $block['attrs']['rel'] ?? '' ) ) ) {
 		if ( '' !== $link['rel'] ) {
 			$tags->set_attribute( 'rel', $link['rel'] );

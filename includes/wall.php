@@ -298,6 +298,7 @@ function spag_link_attrs_tail( $sponsor_id = 0 ) {
 
 /**
  * Link attributes for a sponsor URL. Pages on this site open in the same tab with no rel.
+ * data-sponsor holds the sponsor ID, so scripts can tell whose link it is.
  *
  * @param string $url        URL.
  * @param bool   $internal   Links to a page on this site.
@@ -305,7 +306,7 @@ function spag_link_attrs_tail( $sponsor_id = 0 ) {
  * @return string
  */
 function spag_link_attrs( $url, $internal = false, $sponsor_id = 0 ) {
-	$attrs = ' href="' . esc_url( $url ) . '"';
+	$attrs = ' href="' . esc_url( $url ) . '"' . ( $sponsor_id ? ' data-sponsor="' . (int) $sponsor_id . '"' : '' );
 	if ( $internal ) {
 		return $attrs;
 	}
@@ -510,6 +511,45 @@ function spag_desc_links( $html, $sponsor_id = 0 ) {
 			$tags->set_attribute( 'target', '_blank' );
 		} else {
 			$tags->remove_attribute( 'target' );
+		}
+		if ( $sponsor_id ) {
+			$tags->set_attribute( 'data-sponsor', (string) (int) $sponsor_id );
+		}
+	}
+	return $tags->get_updated_html();
+}
+
+add_filter( 'the_content', 'spag_sponsor_page_links', 20 );
+
+/**
+ * On a sponsor page, links to the sponsor's website get its ID (data-sponsor).
+ * Added on display: the Button block in the editor would reject an unknown attribute.
+ *
+ * @param string $content Page content.
+ * @return string
+ */
+function spag_sponsor_page_links( $content ) {
+	if ( 'spag_page' !== get_post_type() || false === strpos( $content, '<a' ) ) {
+		return $content;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'spag_sponsor',
+			'post_status'    => 'publish',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'meta_key'       => 'spag_page_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one lookup, sponsor pages only.
+			'meta_value'     => get_the_ID(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		)
+	);
+	$site = $ids ? wp_parse_url( (string) get_post_meta( $ids[0], 'spag_url', true ), PHP_URL_HOST ) : '';
+	if ( ! $site ) {
+		return $content;
+	}
+	$tags = new WP_HTML_Tag_Processor( $content );
+	while ( $tags->next_tag( 'a' ) ) {
+		if ( wp_parse_url( (string) $tags->get_attribute( 'href' ), PHP_URL_HOST ) === $site ) {
+			$tags->set_attribute( 'data-sponsor', (string) $ids[0] );
 		}
 	}
 	return $tags->get_updated_html();
