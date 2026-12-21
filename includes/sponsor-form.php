@@ -208,7 +208,7 @@ function spag_handle_form( $sponsor_id ) {
 		}
 		$mime = wp_get_image_mime( $file['tmp_name'] );
 		if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/webp', 'image/gif' ), true ) ) {
-			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP or SVG image.', 'sponsor-maestro' ) );
+			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP, GIF or SVG image.', 'sponsor-maestro' ) );
 		}
 		// The sponsor form runs on the front end, where the admin media functions are not loaded.
 		if ( ! function_exists( 'media_handle_upload' ) ) {
