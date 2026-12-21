@@ -328,7 +328,7 @@ function spag_import_logo( $sponsor_id, $url ) {
 	if ( ! function_exists( 'wp_tempnam' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 	}
-	$tmp = wp_tempnam( 'spag-logo' );
+	$tmp   = wp_tempnam( 'spag-logo' );
 	$res   = wp_safe_remote_get(
 		esc_url_raw( $url ),
 		array(
@@ -408,7 +408,11 @@ function spag_attach_logo( $sponsor_id, $path, $name ) {
 	// REST and cron requests (AI abilities) do not load the admin media functions.
 	if ( ! function_exists( 'media_handle_sideload' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/media.php';
+	}
+	if ( ! function_exists( 'wp_handle_upload' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
+	}
+	if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 	}
 	$id = media_handle_sideload( $file, $sponsor_id, get_the_title( $sponsor_id ) . ' logo' );

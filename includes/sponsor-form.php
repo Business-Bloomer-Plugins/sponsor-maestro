@@ -135,12 +135,12 @@ function spag_discard_pending( $sponsor_id ) {
  * @return bool
  */
 function spag_is_unused_upload( $logo_id, $sponsor_id ) {
-	if ( 'attachment' !== get_post_type( $logo_id ) || (int) wp_get_post_parent_id( $logo_id ) !== (int) $sponsor_id ) {
+	if ( 'attachment' !== get_post_type( $logo_id ) || (int) wp_get_post_parent_id( $logo_id ) !== (int) $sponsor_id || (int) get_post_thumbnail_id( $sponsor_id ) === (int) $logo_id ) {
 		return false;
 	}
 	$users = get_posts(
 		array(
-			'post_type'      => 'any',
+			'post_type'      => get_post_types(), // Every type: "any" skips types hidden from search, sponsors included.
 			'post_status'    => 'any',
 			'fields'         => 'ids',
 			'posts_per_page' => 1,
@@ -213,7 +213,11 @@ function spag_handle_form( $sponsor_id ) {
 		// The sponsor form runs on the front end, where the admin media functions are not loaded.
 		if ( ! function_exists( 'media_handle_upload' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/media.php';
+		}
+		if ( ! function_exists( 'wp_handle_upload' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/image.php';
 		}
 		$new = media_handle_upload( 'spag_logo', $sponsor_id, array( 'post_title' => $name . ' logo' ), array( 'test_form' => false ) );

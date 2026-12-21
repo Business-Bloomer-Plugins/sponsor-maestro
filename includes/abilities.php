@@ -655,7 +655,12 @@ function spag_ability_save_sponsors( $input ) {
 			update_post_meta( $id, 'spag_link_new_tab', in_array( $s['link_new_tab'], array( 'yes', 'no' ), true ) ? $s['link_new_tab'] : '' );
 		}
 		if ( ! empty( $s['logo_id'] ) ) {
-			set_post_thumbnail( $id, (int) $s['logo_id'] );
+			// Only an image from the media library that this user may edit.
+			if ( wp_attachment_is_image( (int) $s['logo_id'] ) && current_user_can( 'edit_post', (int) $s['logo_id'] ) ) {
+				set_post_thumbnail( $id, (int) $s['logo_id'] );
+			} else {
+				$errors[] = 'Logo: media ' . (int) $s['logo_id'] . ' is not an image you can use.';
+			}
 		} elseif ( ! empty( $s['logo_url'] ) && ! current_user_can( 'upload_files' ) ) {
 			$errors[] = 'Logo: you are not allowed to upload files.';
 		} elseif ( ! empty( $s['logo_url'] ) ) {
