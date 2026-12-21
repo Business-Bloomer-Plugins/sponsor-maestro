@@ -28,6 +28,7 @@ function spag_default_settings() {
 		'extra_label'     => '',
 		'reminder_days'   => 7,
 		'reminder_to'     => '',
+		'notify_changes'  => 1,
 	);
 }
 
@@ -215,5 +216,6 @@ function spag_sanitize_settings( $in ) {
 		'extra_label'     => sanitize_text_field( (string) $get( 'extra_label' ) ),
 		'reminder_days'   => min( 365, absint( $get( 'reminder_days' ) ) ),
 		'reminder_to'     => is_email( (string) $get( 'reminder_to' ) ) ? sanitize_email( (string) $get( 'reminder_to' ) ) : '',
+		'notify_changes'  => empty( $get( 'notify_changes' ) ) ? 0 : 1,
 	);
 }

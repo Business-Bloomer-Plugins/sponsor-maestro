@@ -252,6 +252,76 @@ function spag_handle_form( $sponsor_id ) {
 	return true;
 }
 
+add_action( 'spag_changes_submitted', 'spag_notify_changes', 10, 2 );
+
+/**
+ * Email the site owner that a sponsor sent new details, with what changed and
+ * a link to approve. One email per sponsor every 10 minutes at most.
+ *
+ * @param int   $sponsor_id Sponsor ID.
+ * @param array $pending    Submitted values.
+ */
+function spag_notify_changes( $sponsor_id, $pending ) {
+	if ( ! spag_setting( 'notify_changes' ) || get_transient( 'spag_notified_' . $sponsor_id ) ) {
+		return;
+	}
+	$was     = array(
+		'name'        => get_post_field( 'post_title', $sponsor_id, 'raw' ),
+		'description' => get_post_field( 'post_content', $sponsor_id, 'raw' ),
+		'url'         => (string) get_post_meta( $sponsor_id, 'spag_url', true ),
+		'extra_url'   => (string) get_post_meta( $sponsor_id, 'spag_extra_url', true ),
+	);
+	$labels  = array(
+		'name'        => __( 'Name', 'sponsor-maestro' ),
+		'description' => __( 'Description', 'sponsor-maestro' ),
+		'url'         => __( 'Website', 'sponsor-maestro' ),
+		'extra_url'   => spag_extra_link_label() ? spag_extra_link_label() : __( 'Extra link', 'sponsor-maestro' ),
+	);
+	$same    = function ( $text ) {
+		return trim( (string) preg_replace( '/\s+/', ' ', wp_specialchars_decode( (string) $text, ENT_QUOTES ) ) );
+	};
+	$changed = array();
+	foreach ( $labels as $key => $label ) {
+		if ( isset( $pending[ $key ] ) && $same( $pending[ $key ] ) !== $same( $was[ $key ] ) ) {
+			$changed[] = 'description' === $key ? '- ' . $label : '- ' . $label . ': ' . ( '' === (string) $pending[ $key ] ? __( '(empty)', 'sponsor-maestro' ) : wp_strip_all_tags( (string) $pending[ $key ] ) );
+		}
+	}
+	if ( ! empty( $pending['logo_id'] ) && (int) $pending['logo_id'] !== (int) get_post_thumbnail_id( $sponsor_id ) ) {
+		$changed[] = '- ' . __( 'Logo', 'sponsor-maestro' );
+	}
+	if ( ! $changed ) {
+		return; // Sent again without changes.
+	}
+	$name    = wp_specialchars_decode( (string) $pending['name'], ENT_QUOTES );
+	$to      = spag_setting( 'reminder_to' );
+	$to      = is_email( $to ) ? $to : get_option( 'admin_email' );
+	$subject = sprintf(
+		/* translators: 1: site name, 2: sponsor name */
+		__( '[%1$s] %2$s sent new sponsor details', 'sponsor-maestro' ),
+		wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+		$name
+	);
+	$body = sprintf(
+		/* translators: %s: sponsor name */
+		__( '%s changed:', 'sponsor-maestro' ),
+		$name
+	) . "\n\n" . implode( "\n", $changed ) . "\n\n"
+		. __( 'Nothing changes on your site until you approve. Review it here:', 'sponsor-maestro' ) . "\n"
+		. admin_url( 'post.php?post=' . $sponsor_id . '&action=edit' ) . "\n\n"
+		. __( 'To stop these emails, go to Sponsors > Settings.', 'sponsor-maestro' );
+	/**
+	 * Filter the "sponsor sent new details" email before it is sent. Return false to skip it.
+	 *
+	 * @param array|false $email      Keys: to, subject, body.
+	 * @param int         $sponsor_id Sponsor ID.
+	 * @param array       $pending    Submitted values.
+	 */
+	$email = apply_filters( 'spag_changes_email', compact( 'to', 'subject', 'body' ), $sponsor_id, $pending );
+	if ( $email && wp_mail( $email['to'], $email['subject'], $email['body'] ) ) {
+		set_transient( 'spag_notified_' . $sponsor_id, 1, 10 * MINUTE_IN_SECONDS );
+	}
+}
+
 add_action(
 	'template_redirect',
 	function () {

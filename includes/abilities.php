@@ -519,7 +519,8 @@ function spag_register_abilities() {
 					'extra_link'      => array( 'type' => 'boolean', 'description' => 'Ask sponsors for one extra link (e.g. a social profile).' ),
 					'extra_label'     => array( 'type' => 'string', 'description' => 'Name of the extra link field, e.g. "X profile".' ),
 					'reminder_days'   => array( 'type' => 'integer', 'description' => 'Email the admin this many days before a sponsor ends. 0 = off.' ),
-					'reminder_to'     => array( 'type' => 'string', 'description' => 'Reminder email address. Empty = site admin email.' ),
+					'reminder_to'     => array( 'type' => 'string', 'description' => 'Address for the admin emails (expiry reminders, sponsor changes). Empty = site admin email.' ),
+					'notify_changes'  => array( 'type' => 'boolean', 'description' => 'Email the admin when a sponsor sends new details through their form.' ),
 					'template'        => array(
 						'type' => 'string',
 						'enum' => array_keys( spag_templates() ),
