@@ -115,6 +115,10 @@ function spag_register_abilities() {
 				$status = $input['status'] ?? 'all';
 				$out    = array();
 				foreach ( $ids as $id ) {
+					// Drafts, private sponsors and form links: only for sponsors this user can edit.
+					if ( ! current_user_can( 'edit_post', $id ) ) {
+						continue;
+					}
 					$s = spag_ability_sponsor( $id );
 					if ( ( 'current' === $status && ! $s['active'] ) || ( 'past' === $status && $s['active'] ) ) {
 						continue;
@@ -624,7 +628,13 @@ function spag_ability_save_sponsors( $input ) {
 			update_post_meta( $id, 'spag_status', sanitize_key( $s['status'] ) );
 		}
 		if ( ! empty( $s['tier'] ) ) {
-			wp_set_object_terms( $id, sanitize_title( $s['tier'] ), 'spag_tier' );
+			// Only existing tiers: creating one needs the manage-tiers ability.
+			$tier_term = get_term_by( 'slug', sanitize_title( $s['tier'] ), 'spag_tier' );
+			if ( $tier_term ) {
+				wp_set_object_terms( $id, (int) $tier_term->term_id, 'spag_tier' );
+			} else {
+				$errors[] = 'Tier: "' . sanitize_title( $s['tier'] ) . '" does not exist. Create it first with save-tiers.';
+			}
 		}
 		if ( ( isset( $s['start'] ) || isset( $s['end'] ) ) && ! isset( $s['status'] ) ) {
 			update_post_meta( $id, 'spag_status', 'auto' );

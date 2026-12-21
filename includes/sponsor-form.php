@@ -120,10 +120,35 @@ function spag_approve_pending( $sponsor_id ) {
  */
 function spag_discard_pending( $sponsor_id ) {
 	$p = spag_get_pending( $sponsor_id );
-	if ( ! empty( $p['logo_id'] ) && (int) get_post_thumbnail_id( $sponsor_id ) !== (int) $p['logo_id'] ) {
+	if ( ! empty( $p['logo_id'] ) && current_user_can( 'delete_post', (int) $p['logo_id'] ) && spag_is_unused_upload( (int) $p['logo_id'], $sponsor_id ) ) {
 		wp_delete_attachment( (int) $p['logo_id'], true );
 	}
 	delete_post_meta( $sponsor_id, 'spag_pending' );
+}
+
+/**
+ * Whether a logo is a sponsor's own upload that nothing uses: attached to that sponsor, and no post's
+ * featured image (the sponsor's current logo included). Only such logos are deleted when discarded or replaced.
+ *
+ * @param int $logo_id    Attachment ID.
+ * @param int $sponsor_id Sponsor ID.
+ * @return bool
+ */
+function spag_is_unused_upload( $logo_id, $sponsor_id ) {
+	if ( 'attachment' !== get_post_type( $logo_id ) || (int) wp_get_post_parent_id( $logo_id ) !== (int) $sponsor_id ) {
+		return false;
+	}
+	$users = get_posts(
+		array(
+			'post_type'      => 'any',
+			'post_status'    => 'any',
+			'fields'         => 'ids',
+			'posts_per_page' => 1,
+			'meta_key'       => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-off lookup on delete.
+			'meta_value'     => $logo_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-off lookup on delete.
+		)
+	);
+	return ! $users;
 }
 
 /**
@@ -185,15 +210,19 @@ function spag_handle_form( $sponsor_id ) {
 		if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/webp', 'image/gif' ), true ) ) {
 			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP or SVG image.', 'sponsor-maestro' ) );
 		}
-		require_once ABSPATH . 'wp-admin/includes/media.php';
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
+		// The sponsor form runs on the front end, where the admin media functions are not loaded.
+		if ( ! function_exists( 'media_handle_upload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
 		$new = media_handle_upload( 'spag_logo', $sponsor_id, array( 'post_title' => $name . ' logo' ), array( 'test_form' => false ) );
 		if ( is_wp_error( $new ) ) {
 			return $new;
 		}
 		// A newer upload replaces an earlier one that was never approved.
-		if ( $logo && (int) get_post_thumbnail_id( $sponsor_id ) !== $logo ) {
+		// The sponsor is not a site user: the private form link is their permission, for their own upload only.
+		if ( $logo && spag_is_unused_upload( $logo, $sponsor_id ) ) {
 			wp_delete_attachment( $logo, true );
 		}
 		$logo = (int) $new;

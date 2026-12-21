@@ -321,13 +321,14 @@ function spag_get_sponsor_by_ref( $ref ) {
  * @return int|WP_Error Attachment ID.
  */
 function spag_import_logo( $sponsor_id, $url ) {
-	require_once ABSPATH . 'wp-admin/includes/media.php';
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/image.php';
 
 	// Download with the logo size cap. wp_safe_remote_get() refuses local and private addresses, redirects included.
 	$limit = spag_max_logo_bytes();
-	$tmp   = wp_tempnam( 'spag-logo' );
+	// REST and cron requests (AI abilities) do not load the admin file functions.
+	if ( ! function_exists( 'wp_tempnam' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+	}
+	$tmp = wp_tempnam( 'spag-logo' );
 	$res   = wp_safe_remote_get(
 		esc_url_raw( $url ),
 		array(
@@ -381,9 +382,6 @@ function spag_import_logo( $sponsor_id, $url ) {
  * @return int|WP_Error Attachment ID.
  */
 function spag_upload_logo( $sponsor_id, $file ) {
-	require_once ABSPATH . 'wp-admin/includes/media.php';
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/image.php';
 	if ( empty( $file['tmp_name'] ) || 'image/png' !== wp_get_image_mime( $file['tmp_name'] ) ) {
 		return new WP_Error( 'spag_not_png', __( 'The converted logo is not a PNG.', 'sponsor-maestro' ) );
 	}
@@ -407,6 +405,12 @@ function spag_attach_logo( $sponsor_id, $path, $name ) {
 		'name'     => $name,
 		'tmp_name' => $path,
 	);
+	// REST and cron requests (AI abilities) do not load the admin media functions.
+	if ( ! function_exists( 'media_handle_sideload' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
 	$id = media_handle_sideload( $file, $sponsor_id, get_the_title( $sponsor_id ) . ' logo' );
 	if ( is_wp_error( $id ) ) {
 		wp_delete_file( $path );
