@@ -738,11 +738,10 @@ add_action(
 			);
 		}
 
-		if ( ! $orderby ) {
-			$q->set( 'orderby', 'ID' );
-			$q->set( 'order', 'DESC' );
-		}
-		if ( ! $status && ! in_array( $orderby, array( 'spag_status', 'spag_tier', 'spag_logo' ), true ) ) {
+		// Default: active sponsors first, then newest first inside each group.
+		$orderby = $orderby ? $orderby : 'spag_default';
+		$sorts   = array( 'spag_default', 'spag_status', 'spag_tier', 'spag_logo' );
+		if ( ! $status && ! in_array( $orderby, $sorts, true ) ) {
 			return;
 		}
 
@@ -769,10 +768,13 @@ add_action(
 				)
 			);
 		}
-		if ( in_array( $orderby, array( 'spag_status', 'spag_tier', 'spag_logo' ), true ) ) {
+		if ( in_array( $orderby, $sorts, true ) ) {
 			// Active first (dated, then always shown), then hidden: starting soon, expired, no dates, set to hide.
 			$order = array_flip( array( 'active', 'visible', 'upcoming', 'expired', 'none', 'hidden' ) );
 			$key   = function ( $id ) use ( $orderby, $order ) {
+				if ( 'spag_default' === $orderby ) {
+					return sprintf( '%d-%020d', spag_is_active( $id ) ? 0 : 1, PHP_INT_MAX - $id );
+				}
 				if ( 'spag_status' === $orderby ) {
 					$d  = spag_get_dates( $id );
 					$st = spag_status_key( $id );
