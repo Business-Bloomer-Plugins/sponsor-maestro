@@ -1,4 +1,4 @@
-=== Sponsor Maestro – Sponsor Wall, Tiers & Bookings, Ready for AI ===
+=== Sponsor Maestro – Logo Wall, Tiers & Scheduling, Ready for AI ===
 Contributors: businessbloomer
 Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
