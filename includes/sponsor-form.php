@@ -120,10 +120,35 @@ function spag_approve_pending( $sponsor_id ) {
  */
 function spag_discard_pending( $sponsor_id ) {
 	$p = spag_get_pending( $sponsor_id );
-	if ( ! empty( $p['logo_id'] ) && (int) get_post_thumbnail_id( $sponsor_id ) !== (int) $p['logo_id'] ) {
+	if ( ! empty( $p['logo_id'] ) && current_user_can( 'delete_post', (int) $p['logo_id'] ) && spag_is_unused_upload( (int) $p['logo_id'], $sponsor_id ) ) {
 		wp_delete_attachment( (int) $p['logo_id'], true );
 	}
 	delete_post_meta( $sponsor_id, 'spag_pending' );
+}
+
+/**
+ * Whether a logo is a sponsor's own upload that nothing uses: attached to that sponsor, and no post's
+ * featured image (the sponsor's current logo included). Only such logos are deleted when discarded or replaced.
+ *
+ * @param int $logo_id    Attachment ID.
+ * @param int $sponsor_id Sponsor ID.
+ * @return bool
+ */
+function spag_is_unused_upload( $logo_id, $sponsor_id ) {
+	if ( 'attachment' !== get_post_type( $logo_id ) || (int) wp_get_post_parent_id( $logo_id ) !== (int) $sponsor_id || (int) get_post_thumbnail_id( $sponsor_id ) === (int) $logo_id ) {
+		return false;
+	}
+	$users = get_posts(
+		array(
+			'post_type'      => get_post_types(), // Every type: "any" skips types hidden from search, sponsors included.
+			'post_status'    => 'any',
+			'fields'         => 'ids',
+			'posts_per_page' => 1,
+			'meta_key'       => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one-off lookup on delete.
+			'meta_value'     => $logo_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one-off lookup on delete.
+		)
+	);
+	return ! $users;
 }
 
 /**
@@ -183,17 +208,25 @@ function spag_handle_form( $sponsor_id ) {
 		}
 		$mime = wp_get_image_mime( $file['tmp_name'] );
 		if ( ! in_array( $mime, array( 'image/png', 'image/jpeg', 'image/webp', 'image/gif' ), true ) ) {
-			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP or SVG image.', 'sponsor-maestro' ) );
+			return new WP_Error( 'spag_type', __( 'The logo must be a PNG, JPG, WebP, GIF or SVG image.', 'sponsor-maestro' ) );
 		}
-		require_once ABSPATH . 'wp-admin/includes/media.php';
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
+		// The sponsor form runs on the front end, where the admin media functions are not loaded.
+		if ( ! function_exists( 'media_handle_upload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+		}
+		if ( ! function_exists( 'wp_handle_upload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
 		$new = media_handle_upload( 'spag_logo', $sponsor_id, array( 'post_title' => $name . ' logo' ), array( 'test_form' => false ) );
 		if ( is_wp_error( $new ) ) {
 			return $new;
 		}
 		// A newer upload replaces an earlier one that was never approved.
-		if ( $logo && (int) get_post_thumbnail_id( $sponsor_id ) !== $logo ) {
+		// The sponsor is not a site user: the private form link is their permission, for their own upload only.
+		if ( $logo && spag_is_unused_upload( $logo, $sponsor_id ) ) {
 			wp_delete_attachment( $logo, true );
 		}
 		$logo = (int) $new;
@@ -217,6 +250,76 @@ function spag_handle_form( $sponsor_id ) {
 	 */
 	do_action( 'spag_changes_submitted', $sponsor_id, $pending );
 	return true;
+}
+
+add_action( 'spag_changes_submitted', 'spag_notify_changes', 10, 2 );
+
+/**
+ * Email the site owner that a sponsor sent new details, with what changed and
+ * a link to approve. One email per sponsor every 10 minutes at most.
+ *
+ * @param int   $sponsor_id Sponsor ID.
+ * @param array $pending    Submitted values.
+ */
+function spag_notify_changes( $sponsor_id, $pending ) {
+	if ( ! spag_setting( 'notify_changes' ) || get_transient( 'spag_notified_' . $sponsor_id ) ) {
+		return;
+	}
+	$was     = array(
+		'name'        => get_post_field( 'post_title', $sponsor_id, 'raw' ),
+		'description' => get_post_field( 'post_content', $sponsor_id, 'raw' ),
+		'url'         => (string) get_post_meta( $sponsor_id, 'spag_url', true ),
+		'extra_url'   => (string) get_post_meta( $sponsor_id, 'spag_extra_url', true ),
+	);
+	$labels  = array(
+		'name'        => __( 'Name', 'sponsor-maestro' ),
+		'description' => __( 'Description', 'sponsor-maestro' ),
+		'url'         => __( 'Website', 'sponsor-maestro' ),
+		'extra_url'   => spag_extra_link_label() ? spag_extra_link_label() : __( 'Extra link', 'sponsor-maestro' ),
+	);
+	$same    = function ( $text ) {
+		return trim( (string) preg_replace( '/\s+/', ' ', wp_specialchars_decode( (string) $text, ENT_QUOTES ) ) );
+	};
+	$changed = array();
+	foreach ( $labels as $key => $label ) {
+		if ( isset( $pending[ $key ] ) && $same( $pending[ $key ] ) !== $same( $was[ $key ] ) ) {
+			$changed[] = 'description' === $key ? '- ' . $label : '- ' . $label . ': ' . ( '' === (string) $pending[ $key ] ? __( '(empty)', 'sponsor-maestro' ) : wp_strip_all_tags( (string) $pending[ $key ] ) );
+		}
+	}
+	if ( ! empty( $pending['logo_id'] ) && (int) $pending['logo_id'] !== (int) get_post_thumbnail_id( $sponsor_id ) ) {
+		$changed[] = '- ' . __( 'Logo', 'sponsor-maestro' );
+	}
+	if ( ! $changed ) {
+		return; // Sent again without changes.
+	}
+	$name    = wp_specialchars_decode( (string) $pending['name'], ENT_QUOTES );
+	$to      = spag_setting( 'reminder_to' );
+	$to      = is_email( $to ) ? $to : get_option( 'admin_email' );
+	$subject = sprintf(
+		/* translators: 1: site name, 2: sponsor name */
+		__( '[%1$s] %2$s sent new sponsor details', 'sponsor-maestro' ),
+		wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+		$name
+	);
+	$body = sprintf(
+		/* translators: %s: sponsor name */
+		__( '%s changed:', 'sponsor-maestro' ),
+		$name
+	) . "\n\n" . implode( "\n", $changed ) . "\n\n"
+		. __( 'Nothing changes on your site until you approve. Review it here:', 'sponsor-maestro' ) . "\n"
+		. admin_url( 'post.php?post=' . $sponsor_id . '&action=edit' ) . "\n\n"
+		. __( 'To stop these emails, go to Sponsors > Settings.', 'sponsor-maestro' );
+	/**
+	 * Filter the "sponsor sent new details" email before it is sent. Return false to skip it.
+	 *
+	 * @param array|false $email      Keys: to, subject, body.
+	 * @param int         $sponsor_id Sponsor ID.
+	 * @param array       $pending    Submitted values.
+	 */
+	$email = apply_filters( 'spag_changes_email', compact( 'to', 'subject', 'body' ), $sponsor_id, $pending );
+	if ( $email && wp_mail( $email['to'], $email['subject'], $email['body'] ) ) {
+		set_transient( 'spag_notified_' . $sponsor_id, 1, 10 * MINUTE_IN_SECONDS );
+	}
 }
 
 add_action(

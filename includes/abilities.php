@@ -115,6 +115,10 @@ function spag_register_abilities() {
 				$status = $input['status'] ?? 'all';
 				$out    = array();
 				foreach ( $ids as $id ) {
+					// Drafts, private sponsors and form links: only for sponsors this user can edit.
+					if ( ! current_user_can( 'edit_post', $id ) ) {
+						continue;
+					}
 					$s = spag_ability_sponsor( $id );
 					if ( ( 'current' === $status && ! $s['active'] ) || ( 'past' === $status && $s['active'] ) ) {
 						continue;
@@ -515,7 +519,8 @@ function spag_register_abilities() {
 					'extra_link'      => array( 'type' => 'boolean', 'description' => 'Ask sponsors for one extra link (e.g. a social profile).' ),
 					'extra_label'     => array( 'type' => 'string', 'description' => 'Name of the extra link field, e.g. "X profile".' ),
 					'reminder_days'   => array( 'type' => 'integer', 'description' => 'Email the admin this many days before a sponsor ends. 0 = off.' ),
-					'reminder_to'     => array( 'type' => 'string', 'description' => 'Reminder email address. Empty = site admin email.' ),
+					'reminder_to'     => array( 'type' => 'string', 'description' => 'Address for the admin emails (expiry reminders, sponsor changes). Empty = site admin email.' ),
+					'notify_changes'  => array( 'type' => 'boolean', 'description' => 'Email the admin when a sponsor sends new details through their form.' ),
 					'template'        => array(
 						'type' => 'string',
 						'enum' => array_keys( spag_templates() ),
@@ -624,7 +629,13 @@ function spag_ability_save_sponsors( $input ) {
 			update_post_meta( $id, 'spag_status', sanitize_key( $s['status'] ) );
 		}
 		if ( ! empty( $s['tier'] ) ) {
-			wp_set_object_terms( $id, sanitize_title( $s['tier'] ), 'spag_tier' );
+			// Only existing tiers: creating one needs the manage-tiers ability.
+			$tier_term = get_term_by( 'slug', sanitize_title( $s['tier'] ), 'spag_tier' );
+			if ( $tier_term ) {
+				wp_set_object_terms( $id, (int) $tier_term->term_id, 'spag_tier' );
+			} else {
+				$errors[] = 'Tier: "' . sanitize_title( $s['tier'] ) . '" does not exist. Create it first with save-tiers.';
+			}
 		}
 		if ( ( isset( $s['start'] ) || isset( $s['end'] ) ) && ! isset( $s['status'] ) ) {
 			update_post_meta( $id, 'spag_status', 'auto' );
@@ -645,7 +656,12 @@ function spag_ability_save_sponsors( $input ) {
 			update_post_meta( $id, 'spag_link_new_tab', in_array( $s['link_new_tab'], array( 'yes', 'no' ), true ) ? $s['link_new_tab'] : '' );
 		}
 		if ( ! empty( $s['logo_id'] ) ) {
-			set_post_thumbnail( $id, (int) $s['logo_id'] );
+			// Only an image from the media library that this user may edit.
+			if ( wp_attachment_is_image( (int) $s['logo_id'] ) && current_user_can( 'edit_post', (int) $s['logo_id'] ) ) {
+				set_post_thumbnail( $id, (int) $s['logo_id'] );
+			} else {
+				$errors[] = 'Logo: media ' . (int) $s['logo_id'] . ' is not an image you can use.';
+			}
 		} elseif ( ! empty( $s['logo_url'] ) && ! current_user_can( 'upload_files' ) ) {
 			$errors[] = 'Logo: you are not allowed to upload files.';
 		} elseif ( ! empty( $s['logo_url'] ) ) {
