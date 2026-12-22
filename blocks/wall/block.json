@@ -10,7 +10,8 @@
 		"sponsors",
 		"logos",
 		"partners",
-		"sponsorship"
+		"sponsorship",
+		"logo wall"
 	],
 	"textdomain": "sponsor-maestro",
 	"attributes": {
