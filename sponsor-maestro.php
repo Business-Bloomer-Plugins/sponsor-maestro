@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Sponsor Maestro – Sponsor Wall, Tiers & Bookings, Ready for AI
+ * Plugin Name:       Sponsor Maestro – Logo Wall, Tiers & Scheduling, Ready for AI
  * Plugin URI:        https://sponsormaestro.com/
  * Description:       Manage sponsors over time: tiers, start and end dates, limited spots and sponsor history. Show them with a sponsor wall block, shortcode or copy/paste email HTML. Ships with abilities and hooks so AI agents and store plugins can add and renew sponsors.
  * Version:           1.0.0
