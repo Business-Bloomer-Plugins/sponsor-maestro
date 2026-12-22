@@ -4,7 +4,7 @@ Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.19
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,9 @@ Actions: spag_dates_changed, spag_sponsor_renewed, spag_sponsor_ended, spag_spon
 Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, spag_tier_availability, spag_availability_text, spag_templates.
 
 == Changelog ==
+
+= 1.0.0 =
+* First release on WordPress.org.
 
 = 0.9.19 =
 * New: an email to you when a sponsor sends new details through their form, with what changed and a link to review. Switch it off in Sponsors > Settings.
