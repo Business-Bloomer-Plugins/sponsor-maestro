@@ -14,6 +14,8 @@ Manage sponsors over time: tiers, start and end dates, limited spots and history
 
 Sponsor Maestro keeps track of who sponsors you, in which tier, and until when.
 
+https://www.youtube.com/watch?v=Yqtrpail-Mw
+
 * One sponsor per company: name, formatted description, logo, and a link to their website or to their own sponsor page (one click creates it, built with blocks, at /sponsors/company-name/).
 * Logo size and shape per tier: full width for top tiers, small squares for supporters.
 * Bookings: a start and end date per sponsor. Sponsors become active and expire on their own; renewals move the end date, a lapse restarts it.
