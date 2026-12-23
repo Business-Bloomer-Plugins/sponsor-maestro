@@ -4,7 +4,7 @@ Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,11 @@ Actions: spag_dates_changed, spag_sponsor_renewed, spag_sponsor_ended, spag_spon
 Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, spag_tier_availability, spag_availability_text, spag_templates.
 
 == Changelog ==
+
+= 1.0.1 =
+* Plugin name: Sponsor Maestro – Logo Wall, Tiers & Scheduling, Ready for AI.
+* Sponsor Wall block: find it by searching "logo wall".
+* Promo video in the description.
 
 = 1.0.0 =
 * First release on WordPress.org.
