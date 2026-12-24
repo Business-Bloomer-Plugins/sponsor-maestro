@@ -59,6 +59,9 @@ Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, 
 
 == Changelog ==
 
+= Unreleased =
+* Sponsors list: by default, scheduled sponsors come right after the active ones (soonest start first), then ended sponsors (latest end first), then sponsors without dates, then the ones set to hide.
+
 = 1.0.1 =
 * Plugin name: Sponsor Maestro – Logo Wall, Tiers & Scheduling, Ready for AI.
 * Sponsor Wall block: find it by searching "logo wall".
