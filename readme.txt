@@ -4,7 +4,7 @@ Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,7 +59,7 @@ Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, 
 
 == Changelog ==
 
-= Unreleased =
+= 1.0.2 =
 * Sponsors list: by default, scheduled sponsors come right after the active ones (soonest start first), then ended sponsors (latest end first), then sponsors without dates, then the ones set to hide.
 
 = 1.0.1 =
