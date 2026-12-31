@@ -4,7 +4,7 @@ Tags: sponsors, sponsorship, sponsor wall, logos, newsletter
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,11 @@ Actions: spag_dates_changed, spag_sponsor_renewed, spag_sponsor_ended, spag_spon
 Filters: spag_sponsor_url, spag_wall_sponsors, spag_wall_html, spag_email_html, spag_tier_availability, spag_availability_text, spag_templates.
 
 == Changelog ==
+
+= 1.0.3 =
+* New sponsors: when a sponsor fills in their form for the first time, the details go straight into the draft. Check, edit and publish.
+* Changes to review: edit the name, website and description a sponsor proposed before you approve them.
+* Approving also saves your other edits on the screen. If the sponsor sent something newer in the meantime, you are asked to review again.
 
 = 1.0.2 =
 * Sponsors list: by default, scheduled sponsors come right after the active ones (soonest start first), then ended sponsors (latest end first), then sponsors without dates, then the ones set to hide.
