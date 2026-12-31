@@ -62,6 +62,15 @@ https://www.youtube.com/watch?v=Yqtrpail-Mw
 
 Example: [spag_wall status="past" group="1" columns="3,4,6" logo_height="48,36,26" greyscale="grey" links="0"]
 
+= Sponsor Maestro Pro =
+
+[Sponsor Maestro Pro](https://www.businessbloomer.com/plugins/sponsor-maestro-pro/) adds:
+
+* Clicks for every sponsor, on your website and in your newsletter (with Metorik Engage), without cookies.
+* Renewal emails to sponsors before their sponsorship ends, with their clicks and a renew link.
+* Sponsorship sales: connect a product to a tier, and each paid order starts or extends a sponsorship. Works with WooCommerce, Easy Digital Downloads, SureCart and Stripe Payment Links.
+* A Sponsorships tab in WooCommerce My Account, where buyers edit their own sponsor details.
+
 = For developers =
 
 Functions: spag_set_dates(), spag_renew(), spag_end_sponsorship(), spag_tier_availability(), spag_get_sponsor_by_ref().
