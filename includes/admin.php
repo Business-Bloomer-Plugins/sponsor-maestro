@@ -276,72 +276,177 @@ function spag_details_box( $post ) {
 }
 
 /**
- * Review box: what the sponsor sent next to what is live.
+ * Review box: what is live next to what the sponsor sent, which you can edit before approving.
  *
  * @param WP_Post $post Sponsor.
  */
 function spag_review_box( $post ) {
 	$p    = spag_get_pending( $post->ID );
+	$text = function ( $key, $label ) use ( $p ) {
+		return sprintf( '<input type="text" name="spag_review[%s]" value="%s" aria-label="%s" style="width:100%%">', esc_attr( $key ), esc_attr( $p[ $key ] ?? '' ), esc_attr( $label ) );
+	};
+	$live = array(
+		'name'        => $post->post_title,
+		'url'         => (string) get_post_meta( $post->ID, 'spag_url', true ),
+		'description' => wp_kses( wpautop( $post->post_content ), spag_desc_tags() ),
+		'extra_url'   => (string) get_post_meta( $post->ID, 'spag_extra_url', true ),
+	);
 	$rows = array(
-		__( 'Company name', 'sponsor-maestro' ) => array( esc_html( $post->post_title ), esc_html( $p['name'] ) ),
-		__( 'Website address', 'sponsor-maestro' ) => array( esc_html( get_post_meta( $post->ID, 'spag_url', true ) ), esc_html( $p['url'] ) ),
-		__( 'Description', 'sponsor-maestro' )  => array( wp_kses( wpautop( $post->post_content ), spag_desc_tags() ), wp_kses( wpautop( $p['description'] ), spag_desc_tags() ) ),
-		__( 'Logo', 'sponsor-maestro' )         => array(
-			get_the_post_thumbnail( $post, 'medium', array( 'style' => 'max-width:200px;height:auto' ) ),
-			! empty( $p['logo_id'] ) && (int) $p['logo_id'] !== (int) get_post_thumbnail_id( $post ) ? wp_get_attachment_image( $p['logo_id'], 'medium', false, array( 'style' => 'max-width:200px;height:auto' ) ) : '',
-		),
+		'name'        => __( 'Company name', 'sponsor-maestro' ),
+		'url'         => __( 'Website address', 'sponsor-maestro' ),
+		'description' => __( 'Description', 'sponsor-maestro' ),
+		'logo'        => __( 'Logo', 'sponsor-maestro' ),
 	);
 	if ( spag_extra_link_label() ) {
-		$rows[ spag_extra_link_label() ] = array( esc_html( get_post_meta( $post->ID, 'spag_extra_url', true ) ), esc_html( $p['extra_url'] ?? '' ) );
+		$rows['extra_url'] = spag_extra_link_label();
 	}
-	$link = function ( $do ) use ( $post ) {
-		return wp_nonce_url( admin_url( 'admin-post.php?action=spag_review&do=' . $do . '&post=' . $post->ID ), 'spag_review_' . $post->ID );
-	};
 	?>
 	<p>
 		<?php
 		/* translators: %s: date and time */
 		echo esc_html( sprintf( __( 'Sent by the sponsor on %s through their sponsor form.', 'sponsor-maestro' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $p['submitted'] ) ) );
+		echo ' ' . esc_html__( 'You can edit the proposed text before you approve it.', 'sponsor-maestro' );
 		?>
 	</p>
+	<input type="hidden" name="spag_review_sent" value="<?php echo (int) $p['submitted']; ?>">
 	<table class="widefat striped" style="table-layout:fixed">
-		<thead><tr><th style="width:120px"></th><th><?php esc_html_e( 'Now', 'sponsor-maestro' ); ?></th><th><?php esc_html_e( 'Proposed', 'sponsor-maestro' ); ?></th></tr></thead>
+		<thead><tr><th style="width:120px"></th><th style="width:35%"><?php esc_html_e( 'Now', 'sponsor-maestro' ); ?></th><th><?php esc_html_e( 'Proposed', 'sponsor-maestro' ); ?></th></tr></thead>
 		<tbody>
-		<?php foreach ( $rows as $label => $r ) : ?>
+		<?php foreach ( $rows as $key => $label ) : ?>
 			<?php
-			$same = ( $r[0] === $r[1] ) || ( __( 'Logo', 'sponsor-maestro' ) === $label && '' === $r[1] );
+			if ( 'logo' === $key ) {
+				$same = empty( $p['logo_id'] ) || (int) $p['logo_id'] === (int) get_post_thumbnail_id( $post );
+			} elseif ( 'description' === $key ) {
+				$same = wp_kses( wpautop( $p['description'] ), spag_desc_tags() ) === $live['description'];
+			} else {
+				$same = esc_html( $p[ $key ] ?? '' ) === esc_html( $live[ $key ] ); // Saved names can hold &amp; for &.
+			}
 			?>
 			<tr>
 				<th><?php echo esc_html( $label ); ?></th>
-				<td><?php echo $r[0]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></td>
-				<td<?php echo $same ? ' style="color:#787c82"' : ' style="background:#fcf9e8"'; ?>><?php echo $same ? esc_html__( 'No change', 'sponsor-maestro' ) : $r[1]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></td>
+				<td style="overflow-wrap:anywhere">
+					<?php
+					if ( 'logo' === $key ) {
+						echo get_the_post_thumbnail( $post, 'medium', array( 'style' => 'max-width:200px;height:auto' ) );
+					} else {
+						echo 'description' === $key ? wp_kses( $live[ $key ], spag_desc_tags() ) : esc_html( $live[ $key ] );
+					}
+					?>
+				</td>
+				<td style="<?php echo $same ? 'color:#787c82' : 'background:#fcf9e8'; ?>">
+					<?php
+					if ( $same ) {
+						esc_html_e( 'No change', 'sponsor-maestro' );
+					} elseif ( 'logo' === $key ) {
+						echo wp_get_attachment_image( $p['logo_id'], 'medium', false, array( 'style' => 'max-width:200px;height:auto' ) );
+					} elseif ( 'description' === $key ) {
+						wp_editor(
+							$p['description'],
+							'spag_review_description',
+							array(
+								'textarea_name' => 'spag_review[description]',
+								'textarea_rows' => 8,
+								'media_buttons' => false,
+								'teeny'         => true,
+								'quicktags'     => false,
+								'tinymce'       => array(
+									'toolbar1'       => 'bold,italic,link,unlink',
+									'toolbar2'       => '',
+									'valid_elements' => 'p,br,strong/b,em/i,a[href]',
+								),
+							)
+						);
+					} else {
+						echo $text( $key, $label ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the closure.
+					}
+					?>
+				</td>
 			</tr>
 		<?php endforeach; ?>
 		</tbody>
 	</table>
 	<p>
-		<a class="button button-primary" href="<?php echo esc_url( $link( 'approve' ) ); ?>"><?php esc_html_e( 'Approve changes', 'sponsor-maestro' ); ?></a>
-		<a class="button" href="<?php echo esc_url( $link( 'discard' ) ); ?>" onclick="return confirm( <?php echo esc_attr( wp_json_encode( __( 'Discard the sponsor\'s changes?', 'sponsor-maestro' ) ) ); ?> )"><?php esc_html_e( 'Discard', 'sponsor-maestro' ); ?></a>
-		<span class="description"><?php esc_html_e( 'Save your own edits first: approving reloads the page.', 'sponsor-maestro' ); ?></span>
+		<button type="submit" name="spag_review_do" value="approve" class="button button-primary"><?php esc_html_e( 'Approve changes', 'sponsor-maestro' ); ?></button>
+		<button type="submit" name="spag_review_do" value="discard" class="button" onclick="return confirm( <?php echo esc_attr( wp_json_encode( __( 'Discard the sponsor\'s changes?', 'sponsor-maestro' ) ) ); ?> )"><?php esc_html_e( 'Discard', 'sponsor-maestro' ); ?></button>
+		<span class="description"><?php esc_html_e( 'Your other edits on this screen are saved too.', 'sponsor-maestro' ); ?></span>
 	</p>
 	<?php
 }
 
+// After the sponsor's own fields are saved (priority 10): keep edits to the proposed text, then approve or discard.
 add_action(
-	'admin_post_spag_review',
-	function () {
-		$id = absint( $_GET['post'] ?? 0 );
-		check_admin_referer( 'spag_review_' . $id );
-		if ( 'spag_sponsor' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
-			wp_die( esc_html__( 'Not allowed.', 'sponsor-maestro' ) );
+	'save_post_spag_sponsor',
+	function ( $post_id ) {
+		if ( ! isset( $_POST['spag_review_sent'], $_POST['spag_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['spag_nonce'] ), 'spag_save' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
 		}
-		if ( 'approve' === sanitize_key( wp_unslash( $_GET['do'] ?? '' ) ) ) {
-			spag_approve_pending( $id );
-		} else {
-			spag_discard_pending( $id );
+		$p    = spag_get_pending( $post_id );
+		$sent = absint( $_POST['spag_review_sent'] );
+		$do   = sanitize_key( wp_unslash( $_POST['spag_review_do'] ?? '' ) );
+		$in   = isset( $_POST['spag_review'] ) && is_array( $_POST['spag_review'] ) ? wp_unslash( $_POST['spag_review'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field is cleaned below.
+		unset( $_POST['spag_review_sent'] ); // Approving saves the sponsor again: run once.
+		if ( ! $p ) {
+			return;
 		}
-		wp_safe_redirect( admin_url( 'post.php?post=' . $id . '&action=edit&message=1' ) );
-		exit;
+		$fail = function ( $message ) {
+			$key = 'spag_error_' . get_current_user_id();
+			set_transient( $key, trim( get_transient( $key ) . ' ' . $message ), 60 );
+		};
+		if ( (int) $p['submitted'] !== $sent ) {
+			$fail( __( 'The sponsor sent newer changes while you had this page open. Please review them again.', 'sponsor-maestro' ) );
+			return;
+		}
+		if ( 'discard' === $do ) {
+			spag_discard_pending( $post_id );
+			return;
+		}
+
+		$bad = false;
+		if ( isset( $in['name'] ) ) {
+			$name = sanitize_text_field( $in['name'] );
+			$bad  = '' === $name;
+			$p['name'] = $bad ? $p['name'] : $name;
+		}
+		foreach ( array( 'url', 'extra_url' ) as $key ) {
+			if ( isset( $in[ $key ] ) ) {
+				$raw = sanitize_text_field( $in[ $key ] );
+				$url = spag_clean_url( $raw );
+				if ( '' === $url && ( 'url' === $key || '' !== $raw ) ) {
+					$bad = true;
+				} else {
+					$p[ $key ] = $url;
+				}
+			}
+		}
+		if ( isset( $in['description'] ) ) {
+			$p['description'] = wp_kses( $in['description'], spag_desc_tags() );
+		}
+		if ( 'approve' === $do && ! $bad ) {
+			// Rows shown as "No change" have no field: keep what is live, including edits saved just now.
+			$p['name']        = isset( $in['name'] ) ? $p['name'] : get_post_field( 'post_title', $post_id, 'raw' );
+			$p['description'] = isset( $in['description'] ) ? $p['description'] : get_post_field( 'post_content', $post_id, 'raw' );
+			$p['url']         = isset( $in['url'] ) ? $p['url'] : (string) get_post_meta( $post_id, 'spag_url', true );
+			$p['extra_url']   = isset( $in['extra_url'] ) ? $p['extra_url'] : (string) get_post_meta( $post_id, 'spag_extra_url', true );
+		}
+		update_post_meta( $post_id, 'spag_pending', wp_slash( $p ) );
+		if ( $bad ) {
+			$fail( __( 'Proposed changes: please enter a company name and a full address starting with https://. Nothing was approved.', 'sponsor-maestro' ) );
+		} elseif ( 'approve' === $do ) {
+			spag_approve_pending( $post_id );
+		}
+	},
+	20
+);
+
+// A draft the sponsor filled in: say so, publishing is all that is left.
+add_action(
+	'edit_form_top',
+	function ( $post ) {
+		$time = 'spag_sponsor' === $post->post_type ? spag_draft_filled_in( $post->ID ) : 0;
+		if ( $time ) {
+			/* translators: %s: date and time */
+			echo '<div class="notice notice-info inline"><p>' . esc_html( sprintf( __( 'The sponsor filled in these details on %s. Check them, edit what you like and publish.', 'sponsor-maestro' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time ) ) ) . '</p></div>';
+		}
 	}
 );
 
@@ -634,6 +739,8 @@ add_action(
 			);
 			if ( spag_get_pending( $id ) ) {
 				echo '<br><span class="spag-status spag-status--review">' . esc_html__( 'Changes to review', 'sponsor-maestro' ) . '</span>';
+			} elseif ( spag_draft_filled_in( $id ) ) {
+				echo '<br><span class="spag-status spag-status--review">' . esc_html__( 'Ready to publish', 'sponsor-maestro' ) . '</span>';
 			}
 		}
 	},
@@ -761,7 +868,7 @@ add_action(
 					$ids,
 					function ( $id ) use ( $status ) {
 						if ( 'review' === $status ) {
-							return (bool) spag_get_pending( $id );
+							return spag_get_pending( $id ) || spag_draft_filled_in( $id );
 						}
 						return ( 'active' === $status ) === spag_is_active( $id );
 					}

@@ -95,11 +95,25 @@ function spag_approve_pending( $sponsor_id ) {
 	if ( ! $p ) {
 		return;
 	}
+	spag_apply_details( $sponsor_id, $p );
+	delete_post_meta( $sponsor_id, 'spag_pending' );
+	do_action( 'spag_changes_approved', $sponsor_id, $p );
+}
+
+/**
+ * Copy submitted details into the sponsor's own fields. The post status does not change.
+ *
+ * @param int   $sponsor_id Sponsor ID.
+ * @param array $p          Submitted values, see spag_get_pending().
+ */
+function spag_apply_details( $sponsor_id, $p ) {
 	wp_update_post(
-		array(
-			'ID'           => $sponsor_id,
-			'post_title'   => $p['name'],
-			'post_content' => $p['description'],
+		wp_slash(
+			array(
+				'ID'           => $sponsor_id,
+				'post_title'   => $p['name'],
+				'post_content' => $p['description'],
+			)
 		)
 	);
 	update_post_meta( $sponsor_id, 'spag_url', $p['url'] );
@@ -109,8 +123,30 @@ function spag_approve_pending( $sponsor_id ) {
 	if ( ! empty( $p['logo_id'] ) ) {
 		set_post_thumbnail( $sponsor_id, (int) $p['logo_id'] );
 	}
-	delete_post_meta( $sponsor_id, 'spag_pending' );
-	do_action( 'spag_changes_approved', $sponsor_id, $p );
+}
+
+/**
+ * Whether a sponsor is an unpublished draft with no details yet. What the sponsor sends then goes
+ * straight into the normal fields: there is nothing to compare it with, and publishing is the approval.
+ *
+ * @param int $sponsor_id Sponsor ID.
+ * @return bool
+ */
+function spag_is_empty_draft( $sponsor_id ) {
+	return in_array( get_post_status( $sponsor_id ), array( 'draft', 'pending' ), true )
+		&& '' === trim( (string) get_post_field( 'post_content', $sponsor_id, 'raw' ) )
+		&& ! get_post_meta( $sponsor_id, 'spag_url', true )
+		&& ! get_post_thumbnail_id( $sponsor_id );
+}
+
+/**
+ * When the sponsor filled in this draft, if you have not published it yet.
+ *
+ * @param int $sponsor_id Sponsor ID.
+ * @return int Timestamp or 0.
+ */
+function spag_draft_filled_in( $sponsor_id ) {
+	return in_array( get_post_status( $sponsor_id ), array( 'draft', 'pending' ), true ) ? (int) get_post_meta( $sponsor_id, 'spag_filled_in', true ) : 0;
 }
 
 /**
@@ -169,7 +205,7 @@ function spag_desc_tags() {
 }
 
 /**
- * Save a form submission as pending changes.
+ * Save a form submission as pending changes, or directly in the sponsor's fields if it is an empty draft.
  *
  * @param int $sponsor_id Sponsor ID.
  * @return true|WP_Error
@@ -249,6 +285,18 @@ function spag_handle_form( $sponsor_id ) {
 	 * @param array $pending    Submitted values.
 	 */
 	do_action( 'spag_changes_submitted', $sponsor_id, $pending );
+
+	if ( spag_is_empty_draft( $sponsor_id ) ) {
+		// The sponsor is not logged in, so WordPress would save "&" in the name as "&amp;". The name is already plain text.
+		$kses = has_filter( 'title_save_pre', 'wp_filter_kses' );
+		remove_filter( 'title_save_pre', 'wp_filter_kses' );
+		spag_apply_details( $sponsor_id, $pending );
+		if ( false !== $kses ) {
+			add_filter( 'title_save_pre', 'wp_filter_kses', $kses );
+		}
+		delete_post_meta( $sponsor_id, 'spag_pending' );
+		update_post_meta( $sponsor_id, 'spag_filled_in', $pending['submitted'] );
+	}
 	return true;
 }
 
@@ -306,7 +354,9 @@ function spag_notify_changes( $sponsor_id, $pending ) {
 		__( '%s changed:', 'sponsor-maestro' ),
 		$name
 	) . "\n\n" . implode( "\n", $changed ) . "\n\n"
-		. __( 'Nothing changes on your site until you approve. Review it here:', 'sponsor-maestro' ) . "\n"
+		. ( spag_is_empty_draft( $sponsor_id )
+			? __( 'The details are saved in the draft. Check them, edit what you like and publish:', 'sponsor-maestro' )
+			: __( 'Nothing changes on your site until you approve. Review it here:', 'sponsor-maestro' ) ) . "\n"
 		. admin_url( 'post.php?post=' . $sponsor_id . '&action=edit' ) . "\n\n"
 		. __( 'To stop these emails, go to Sponsors > Settings.', 'sponsor-maestro' );
 	/**
